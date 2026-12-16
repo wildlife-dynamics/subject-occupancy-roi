@@ -42,9 +42,9 @@
     <table>
       <thead><tr><th>Output</th><th>Description</th></tr></thead>
       <tbody>
-        <tr><td><strong>Home Range Map</strong></td><td>Each subject's elliptical time-density home range, coloured by percentile (50% to 99.9%), over the chosen regions in their EarthRanger colours.</td></tr>
-        <tr><td><strong>Occupancy table</strong></td><td>For each subject and each region its home range reaches: the region's area, the area of it the home range covers, and that as a percentage of the region.</td></tr>
-        <tr><td><strong>CSV files</strong></td><td>The occupancy table, one file per dashboard view.</td></tr>
+        <tr><td><strong>Home Range Map</strong></td><td>Each subject's elliptical time-density home range, coloured by percentile (50% to 99.9%), over the outlines of the chosen regions.</td></tr>
+        <tr><td><strong>Occupancy table</strong></td><td>For each subject and each region its home range reaches: the region's area, the area of it the home range covers, that as a percentage of the region, and the share of the home range that lies inside the region.</td></tr>
+        <tr><td><strong>Files</strong></td><td>Attached to each dashboard view: the occupancy table as a CSV and the map as a stand-alone HTML file.</td></tr>
       </tbody>
     </table>
 
@@ -55,7 +55,7 @@
     <ul>
       <li>An <strong>EarthRanger</strong> connection set up in the workflow runner.</li>
       <li>A <strong>subject group</strong> whose subjects have GPS fixes in the time range.</li>
-      <li><strong>Regions</strong> saved in EarthRanger as polygon features, in a feature set (e.g. <code>Boundaries</code>) or with a feature type (e.g. <code>Conservancy</code>).</li>
+      <li><strong>Regions</strong> saved in EarthRanger as polygon features and collected in a <strong>feature group</strong> (e.g. a group of conservancies or census blocks).</li>
     </ul>
 
     <h2>Get started</h2>

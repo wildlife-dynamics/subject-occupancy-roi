@@ -25,8 +25,8 @@
       "properties": {
         "data_source": {
           "$ref": "#/$defs/EarthRangerConnection",
-          "title": "",
-          "description": "Select one of your configured data sources."
+          "description": "Select one of your configured data sources.",
+          "title": ""
         }
       },
       "required": [
@@ -39,23 +39,19 @@
       "additionalProperties": false,
       "properties": {
         "since": {
+          "description": "The start time",
           "format": "date-time",
           "title": "Since",
-          "type": "string",
-          "description": "The start time"
+          "type": "string"
         },
         "until": {
+          "description": "The end time",
           "format": "date-time",
           "title": "Until",
-          "type": "string",
-          "description": "The end time"
+          "type": "string"
         },
         "timezone": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TimezoneInfo"
-            }
-          ],
+          "$ref": "#/$defs/TimezoneInfo",
           "default": null,
           "title": "Timezone"
         }
@@ -72,6 +68,7 @@
       "additionalProperties": false,
       "properties": {
         "subject_group_name": {
+          "title": "Subject Group Name",
           "type": "string",
           "description": "The EarthRanger subject group whose home ranges are measured, picked from the chosen data source's subject groups. \u26a0\ufe0f The use of a group with mixed subtypes could lead to unexpected results.",
           "ecoscope:transform": [
@@ -91,11 +88,36 @@
       "type": "object",
       "title": "Subject Group"
     },
+    "regions": {
+      "additionalProperties": false,
+      "properties": {
+        "spatial_features_group_name": {
+          "title": "Feature Group",
+          "type": "string",
+          "description": "The EarthRanger feature group whose polygons are the regions (e.g. conservancies, parks or blocks) to measure each subject's occupancy in, picked from the chosen data source's feature groups. The regions are also outlined on the map. Only polygons are measured; lines and points are drawn but left out of the occupancy table.",
+          "ecoscope:transform": [
+            {
+              "transformer": "EarthRangerEnumResolver",
+              "transformer_kws": {
+                "type": "spatial_feature_group",
+                "depends_on": "properties.er_connection.properties.data_source.properties.name"
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "spatial_features_group_name"
+      ],
+      "type": "object",
+      "title": "Regions"
+    },
     "groupers": {
       "additionalProperties": false,
       "properties": {
         "groupers": {
           "default": null,
+          "description": "Specify how the data should be grouped to create the views for your dashboard. This field is optional; if left blank, all the data will appear in a single view.",
           "items": {
             "anyOf": [
               {
@@ -107,11 +129,11 @@
                     "type": "string",
                     "oneOf": [
                       {
-                        "const": "extra__name",
+                        "const": "subject_name",
                         "title": "Subject Name"
                       }
                     ],
-                    "default": "extra__name"
+                    "default": "subject_name"
                   }
                 },
                 "required": [
@@ -122,8 +144,7 @@
             "title": "Group by"
           },
           "title": " ",
-          "type": "array",
-          "description": "Specify how the data should be grouped to create the views for your dashboard. This field is optional; if left blank, all the data will appear in a single view."
+          "type": "array"
         }
       },
       "type": "object",
@@ -148,8 +169,9 @@
               "min_zoom": 0
             }
           ],
+          "description": "Select tile layers to use as base layers in map outputs. The first layer in the list will be the bottommost layer displayed.",
+          "ecoscope:advanced": true,
           "items": {
-            "title": "Base Layer",
             "anyOf": [
               {
                 "description": "A tiled raster layer loaded on-demand from a URL template (e.g., base maps).",
@@ -167,8 +189,8 @@
                     "default": 1,
                     "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                     "ecoscope:advanced": true,
-                    "maximum": 1.0,
-                    "minimum": 0.0,
+                    "maximum": 1,
+                    "minimum": 0,
                     "title": "Layer Opacity",
                     "type": "number"
                   }
@@ -192,8 +214,8 @@
                     "default": 1,
                     "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                     "ecoscope:advanced": true,
-                    "maximum": 1.0,
-                    "minimum": 0.0,
+                    "maximum": 1,
+                    "minimum": 0,
                     "title": "Layer Opacity",
                     "type": "number"
                   }
@@ -217,8 +239,8 @@
                     "default": 1,
                     "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                     "ecoscope:advanced": true,
-                    "maximum": 1.0,
-                    "minimum": 0.0,
+                    "maximum": 1,
+                    "minimum": 0,
                     "title": "Layer Opacity",
                     "type": "number"
                   }
@@ -242,8 +264,8 @@
                     "default": 1,
                     "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                     "ecoscope:advanced": true,
-                    "maximum": 1.0,
-                    "minimum": 0.0,
+                    "maximum": 1,
+                    "minimum": 0,
                     "title": "Layer Opacity",
                     "type": "number"
                   }
@@ -267,8 +289,8 @@
                     "default": 1,
                     "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                     "ecoscope:advanced": true,
-                    "maximum": 1.0,
-                    "minimum": 0.0,
+                    "maximum": 1,
+                    "minimum": 0,
                     "title": "Layer Opacity",
                     "type": "number"
                   }
@@ -290,8 +312,8 @@
                     "default": 1,
                     "description": "Set layer transparency from 1 (fully visible) to 0 (hidden).",
                     "ecoscope:advanced": true,
-                    "maximum": 1.0,
-                    "minimum": 0.0,
+                    "maximum": 1,
+                    "minimum": 0,
                     "title": "Custom Layer Opacity",
                     "type": "number"
                   },
@@ -311,104 +333,33 @@
                 "title": "Custom Layer (Advanced)",
                 "type": "object"
               }
-            ]
+            ],
+            "title": "Base Layer"
           },
           "title": " ",
-          "type": "array",
-          "description": "Select tile layers to use as base layers in map outputs. The first layer in the list will be the bottommost layer displayed.",
-          "ecoscope:advanced": true
+          "type": "array"
         }
       },
       "type": "object",
       "required": [],
       "title": "Map Base Layers"
     },
-    "earthranger_features": {
-      "additionalProperties": false,
-      "properties": {
-        "selection": {
-          "anyOf": [
-            {
-              "type": "object",
-              "title": "Display Category",
-              "properties": {
-                "feature_set_names": {
-                  "title": "Select the Display Category you wish to use for the region of interest polygons",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            {
-              "type": "object",
-              "title": "Feature Type",
-              "required": [
-                "feature_type_names"
-              ],
-              "properties": {
-                "feature_type_names": {
-                  "title": "Select the Feature Type you wish to use for the region of interest polygons",
-                  "type": "array",
-                  "minItems": 1,
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            {
-              "type": "object",
-              "title": "Feature IDs",
-              "required": [
-                "feature_ids"
-              ],
-              "properties": {
-                "feature_ids": {
-                  "title": "Feature IDs",
-                  "type": "array",
-                  "minItems": 1,
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "IDs of individual EarthRanger features to use, as shown in the feature's URL in EarthRanger."
-                }
-              }
-            }
-          ],
-          "default": {
-            "feature_set_names": []
-          },
-          "title": "Select regions by",
-          "description": "Choose how to pick the regions: by Display Category, by Feature Type, or individual features by ID. Names must match EarthRanger exactly, including capitals."
-        }
-      },
-      "required": [],
-      "type": "object",
-      "title": "Regions",
-      "description": "The EarthRanger features (e.g. conservancies, parks or blocks) to measure each subject's occupancy in. They are also drawn on the map. Only polygons are measured; lines and points are drawn but skipped in the occupancy table."
-    },
     "to_trajectory": {
       "additionalProperties": false,
       "properties": {
         "trajectory_segment_filter": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TrajectorySegmentFilter"
-            }
-          ],
+          "$ref": "#/$defs/TrajectorySegmentFilter",
           "default": {
             "min_length_meters": 0.001,
-            "max_length_meters": 100000,
-            "min_time_secs": 1,
-            "max_time_secs": 172800,
+            "max_length_meters": 100000.0,
+            "min_time_secs": 1.0,
+            "max_time_secs": 172800.0,
             "min_speed_kmhr": 0.01,
-            "max_speed_kmhr": 500
+            "max_speed_kmhr": 500.0
           },
-          "title": " ",
           "description": "Filter track data by setting limits on track segment length, duration, and speed. Segments outside these bounds are removed, reducing noise and to focus on meaningful movement patterns.",
-          "ecoscope:advanced": true
+          "ecoscope:advanced": true,
+          "title": " "
         }
       },
       "required": [],
@@ -531,55 +482,6 @@
       "title": "Category",
       "type": "object"
     },
-    "FeaturesById": {
-      "properties": {
-        "feature_ids": {
-          "description": "IDs of the EarthRanger features to fetch.",
-          "items": {
-            "type": "string"
-          },
-          "title": "Feature IDs",
-          "type": "array"
-        }
-      },
-      "required": [
-        "feature_ids"
-      ],
-      "title": "Feature IDs",
-      "type": "object"
-    },
-    "FeaturesBySet": {
-      "properties": {
-        "feature_set_names": {
-          "default": [],
-          "description": "Names of the feature sets to fetch, e.g. Boundaries. Leave empty to fetch every set.",
-          "items": {
-            "type": "string"
-          },
-          "title": "Feature set names",
-          "type": "array"
-        }
-      },
-      "title": "Feature sets",
-      "type": "object"
-    },
-    "FeaturesByType": {
-      "properties": {
-        "feature_type_names": {
-          "description": "Names of the feature types to fetch, e.g. Park or Census Block.",
-          "items": {
-            "type": "string"
-          },
-          "title": "Feature type names",
-          "type": "array"
-        }
-      },
-      "required": [
-        "feature_type_names"
-      ],
-      "title": "Feature types",
-      "type": "object"
-    },
     "TrajectorySegmentFilter": {
       "properties": {
         "min_length_meters": {
@@ -648,9 +550,9 @@
       "er_connection",
       "time_range",
       "subjectgroup_observations",
+      "regions",
       "groupers",
       "base_maps_pydeck",
-      "earthranger_features",
       "to_trajectory"
     ]
   },

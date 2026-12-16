@@ -25,18 +25,18 @@
 
     <h2>Method</h2>
     <ol>
-      <li><strong>Regions.</strong> <code>get_features</code> fetches the chosen EarthRanger features (by feature set, feature type or feature ID) as one GeoDataFrame in EPSG:4326, with each feature's <code>name</code>, <code>feature_type</code> and <code>feature_set</code>.</li>
+      <li><strong>Regions.</strong> <code>get_spatial_features_group</code> fetches every feature of the chosen EarthRanger feature group as one GeoDataFrame in EPSG:4326, with each feature's <code>name</code>.</li>
       <li><strong>Tracks.</strong> The subject group's observations become relocations (fixes at known-bad coordinates removed), then trajectories, dropping segments outside 0.001 m–100 km, 1 s–2 days and 0.01–500 km/h.</li>
-      <li><strong>Home ranges.</strong> <code>calculate_elliptical_time_density_grouped</code> builds an elliptical time-density (ETD) surface for each subject (grouped by <code>extra__name</code>) with an auto-scaled cell size, and returns its 50, 60, 70, 80, 90, 95 and 99.9 percentile areas. All percentiles are drawn on the map.</li>
-      <li><strong>Occupancy.</strong> Only the 99.9 percentile area is kept as the home range, and <code>compute_region_occupancy</code> intersects it with every region:
+      <li><strong>Home ranges.</strong> <code>call_home_range_from_args</code>, with <code>groupby_cols: [subject_name]</code>, builds an elliptical time-density (ETD) surface for each subject on its own, with an auto-scaled cell size, and returns its 50, 60, 70, 80, 90, 95 and 99.9 percentile areas. The method and its settings are fixed in <code>spec.yaml</code> (ETD, max speed factor 1.05, expansion factor 1.3), not on the form. All percentiles are drawn on the map.</li>
+      <li><strong>Occupancy.</strong> <code>compute_region_occupancy</code> takes each subject's 99.9 percentile area as its home range and intersects it with every region:
         <ul>
           <li>Both are reprojected to the local UTM zone of the home range (estimated from the data), so areas are in true square metres at any latitude.</li>
           <li>Regions are named from <code>name</code> (or <code>region</code>, <code>title</code>, <code>short_name</code>, <code>id</code>, <code>globalid</code>, else "Region <em>n</em>"); rows with the same name are merged into one region; invalid shapes are repaired; regions with no area (lines, points) are skipped.</li>
-          <li><code>region_area_sqkm</code> = the region's area; <code>area_sqkm</code> = area of the region inside the home range; <code>occupancy_pct</code> = <code>area_sqkm / region_area_sqkm × 100</code>, rounded to 0.1.</li>
+          <li><code>region_area_sqkm</code> = the region's area; <code>area_sqkm</code> = area of the region inside the home range; <code>occupancy_pct</code> = <code>area_sqkm / region_area_sqkm × 100</code> (the share of the region inside the home range) and <code>range_pct</code> = <code>area_sqkm / home range area × 100</code> (the share of the home range inside the region), both rounded to 0.1.</li>
         </ul>
       </li>
-      <li><strong>Table.</strong> Rows with <code>area_sqkm</code> of 0 (regions the home range doesn't reach) are dropped, the columns are renamed for display, and the table is saved as CSV and HTML.</li>
-      <li><strong>Map.</strong> <code>style_spatial_features</code> styles the regions with their EarthRanger colours and icons (legend "Map Layers", grouped by feature type); the home ranges are coloured by percentile with the RdYlGn colour map (legend "Home Range").</li>
+      <li><strong>Table.</strong> Rows with <code>area_sqkm</code> of 0 (regions the home range doesn't reach) are dropped, the columns are renamed for display, and the table is saved as CSV and HTML. Each view's CSV and map file are attached to the dashboard view (<code>create_files_single_view</code>, <code>merge_file_views</code>, and <code>gather_dashboard</code>'s <code>files</code>).</li>
+      <li><strong>Map.</strong> The regions are drawn as dark outlines with a faint fill (legend "Regions"), under the home ranges, which are coloured by percentile with the RdYlGn colour map (legend "Home Range"). Feature groups carry no colours of their own, so every region is drawn the same way.</li>
     </ol>
 
     <h2>Steps</h2>
@@ -44,65 +44,65 @@
     <table>
       <thead><tr><th>#</th><th>Step</th><th>Task</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td>1</td><td><strong>Set Workflow Details</strong></td><td><code>set_workflow_details</code></td><td>Name and description shown on the dashboard.</td></tr>
-        <tr><td>2</td><td><strong>Set Groupers</strong></td><td><code>set_groupers</code></td><td>How the dashboard is split into views; Category is limited to Subject Name (<code>extra__name</code>).</td></tr>
-        <tr><td>3</td><td><strong>Set Time Range</strong></td><td><code>set_time_range</code></td><td>The period to analyse.</td></tr>
-        <tr><td>4</td><td><strong>Connect to EarthRanger</strong></td><td><code>set_er_connection</code></td><td>The EarthRanger connection.</td></tr>
-        <tr><td>5</td><td><strong>Basemap URLs</strong></td><td><code>set_base_maps_pydeck</code></td><td>Map imagery for the dashboard map.</td></tr>
-        <tr><td>6</td><td><strong>Regions</strong> (Get Features)</td><td><code>get_features</code></td><td>Fetches the regions by feature set, feature type or feature ID.</td></tr>
-        <tr><td>7</td><td><strong>Subject Group Name</strong></td><td><code>get_subjectgroup_observations</code></td><td>Fetches the subject group's observations in the time range.</td></tr>
-        <tr><td>8</td><td><strong>Convert Crs</strong></td><td><code>convert_crs</code></td><td>Reprojects the regions to EPSG:3857 (occupancy reprojects again to UTM).</td></tr>
-        <tr><td>9</td><td><strong>Process Relocations</strong></td><td><code>process_relocations</code></td><td>Turns observations into relocations and drops fixes at known-bad coordinates.</td></tr>
-        <tr><td>10</td><td><strong>Style Spatial Features</strong></td><td><code>style_spatial_features</code></td><td>Styles the regions with their EarthRanger colours and icons.</td></tr>
-        <tr><td>11</td><td><strong>Relocations To Trajectory</strong></td><td><code>relocations_to_trajectory</code></td><td>Builds trajectories and filters out implausible segments.</td></tr>
-        <tr><td>12</td><td><strong>Create Spatial Features Layer</strong></td><td><code>create_spatial_features_layer</code></td><td>Map layers for the regions.</td></tr>
+        <tr><td>1</td><td><strong>Workflow Details</strong></td><td><code>set_workflow_details</code></td><td>Name and description shown on the dashboard.</td></tr>
+        <tr><td>2</td><td><strong>Data Source</strong></td><td><code>set_er_connection</code></td><td>The EarthRanger connection.</td></tr>
+        <tr><td>3</td><td><strong>Time Range</strong></td><td><code>set_time_range</code></td><td>The period to analyse.</td></tr>
+        <tr><td>4</td><td><strong>Subject Group</strong></td><td><code>get_subjectgroup_observations</code></td><td>Fetches the subject group's observations in the time range.</td></tr>
+        <tr><td>5</td><td><strong>Regions</strong></td><td><code>get_spatial_features_group</code></td><td>Fetches every feature of the chosen feature group.</td></tr>
+        <tr><td>6</td><td><strong>Group Data</strong></td><td><code>set_groupers</code></td><td>How the dashboard is split into views; Category is limited to Subject Name (<code>subject_name</code>).</td></tr>
+        <tr><td>7</td><td><strong>Map Base Layers</strong></td><td><code>set_base_maps</code></td><td>Map imagery for the dashboard map.</td></tr>
+        <tr><td>8</td><td><strong>Process Relocations</strong></td><td><code>process_relocations</code></td><td>Turns observations into relocations and drops fixes at known-bad coordinates.</td></tr>
+        <tr><td>9</td><td><strong>Trajectory Segment Filter</strong></td><td><code>relocations_to_trajectory</code></td><td>Builds trajectories and filters out implausible segments.</td></tr>
+        <tr><td>10</td><td><strong>Region Names and Shapes</strong></td><td><code>map_columns</code></td><td>Keeps only each region's name (as <code>Region</code>) and shape for the map.</td></tr>
+        <tr><td>11</td><td><strong>Create Regions Layer</strong></td><td><code>create_geojson_layer</code></td><td>Map layer for the regions: outlines, a faint fill and the "Regions" legend.</td></tr>
+        <tr><td>12</td><td><strong>Name Subject Column</strong></td><td><code>map_columns</code></td><td>Renames <code>extra__name</code> to <code>subject_name</code>, so the dashboard's view selector reads "Subject Name".</td></tr>
         <tr><td>13</td><td><strong>Split Groups</strong></td><td><code>split_groups</code></td><td>Splits the trajectories into the dashboard views.</td></tr>
-        <tr><td>14</td><td><strong>Calculate Elliptical Time Density Grouped</strong></td><td><code>calculate_elliptical_time_density_grouped</code></td><td><em>Per view.</em> ETD home ranges per subject at 50–99.9 percentiles.</td></tr>
-        <tr><td>15</td><td><strong>Filter Rows</strong></td><td><code>filter_rows</code></td><td><em>Per view.</em> Keeps the 99.9 percentile (percentile &gt; 95) for occupancy.</td></tr>
-        <tr><td>16</td><td><strong>Convert Crs</strong></td><td><code>convert_crs</code></td><td><em>Per view.</em> Home ranges to EPSG:4326 for the map.</td></tr>
-        <tr><td>17</td><td><strong>Compute View State From Gdf</strong></td><td><code>compute_view_state_from_gdf</code></td><td><em>Per view.</em> Centres and zooms the map on the home ranges.</td></tr>
-        <tr><td>18</td><td><strong>Apply Color Map</strong></td><td><code>apply_color_map</code></td><td><em>Per view.</em> Colours home ranges by percentile (RdYlGn).</td></tr>
-        <tr><td>19</td><td><strong>Compute Region Occupancy</strong></td><td><code>compute_region_occupancy</code></td><td><em>Per view.</em> Share of each region covered by each subject's 99.9% home range.</td></tr>
-        <tr><td>20</td><td><strong>Filter Rows</strong></td><td><code>filter_rows</code></td><td><em>Per view.</em> Drops regions the home range doesn't reach (<code>area_sqkm</code> = 0).</td></tr>
+        <tr><td>14</td><td><strong>Calculate Home Ranges</strong></td><td><code>call_home_range_from_args</code></td><td><em>Per view.</em> ETD home ranges per subject at 50–99.9 percentiles.</td></tr>
+        <tr><td>15</td><td><strong>Convert CRS</strong></td><td><code>convert_crs</code></td><td><em>Per view.</em> Home ranges to EPSG:4326 for the map.</td></tr>
+        <tr><td>16</td><td><strong>Compute View State From Gdf</strong></td><td><code>view_state_from_gdf_pydeck</code></td><td><em>Per view.</em> Centres and zooms the map on the home ranges.</td></tr>
+        <tr><td>17</td><td><strong>Apply Color Map</strong></td><td><code>apply_color_map</code></td><td><em>Per view.</em> Colours home ranges by percentile (RdYlGn).</td></tr>
+        <tr><td>18</td><td><strong>Compute Region Occupancy</strong></td><td><code>compute_region_occupancy</code></td><td><em>Per view.</em> Each subject's 99.9% home range against every region.</td></tr>
+        <tr><td>19</td><td><strong>Filter Rows</strong></td><td><code>filter_df</code></td><td><em>Per view.</em> Drops regions the home range doesn't reach (<code>area_sqkm</code> = 0).</td></tr>
+        <tr><td>20</td><td><strong>Label Home Range Columns</strong></td><td><code>map_columns</code></td><td><em>Per view.</em> Display names (Subject Name, Percentile) for the home range tooltip and legend.</td></tr>
         <tr><td>21</td><td><strong>Create Geojson Layer</strong></td><td><code>create_geojson_layer</code></td><td><em>Per view.</em> Map layer for the home ranges, with the "Home Range" legend.</td></tr>
-        <tr><td>22</td><td><strong>Persist Df</strong></td><td><code>persist_df</code></td><td><em>Per view.</em> Saves the occupancy table as CSV.</td></tr>
-        <tr><td>23</td><td><strong>Combine Deckgl Map Layers</strong></td><td><code>combine_deckgl_map_layers</code></td><td><em>Per view.</em> Region layers plus home range layers.</td></tr>
-        <tr><td>24</td><td><strong>Map Columns</strong></td><td><code>map_columns</code></td><td><em>Per view.</em> Display names for the table's columns.</td></tr>
+        <tr><td>22</td><td><strong>Combine Map Layers</strong></td><td><code>combine_map_layers_pydeck</code></td><td><em>Per view.</em> The regions layer under the home range layer, keeping both legends.</td></tr>
+        <tr><td>23</td><td><strong>Map Columns</strong></td><td><code>map_columns</code></td><td><em>Per view.</em> Display names for the table's columns.</td></tr>
+        <tr><td>24</td><td><strong>Persist Occupancy CSV</strong></td><td><code>persist_df_wrapper</code></td><td><em>Per view.</em> Saves the table, with its display names, as <code>subject_occupancy_&lt;hash&gt;.csv</code>.</td></tr>
         <tr><td>25</td><td><strong>Draw Table</strong></td><td><code>draw_table</code></td><td><em>Per view.</em> The occupancy table.</td></tr>
         <tr><td>26</td><td><strong>Groupbykey</strong></td><td><code>groupbykey</code></td><td>Pairs each view's map state with its layers.</td></tr>
         <tr><td>27</td><td><strong>Persist Text</strong></td><td><code>persist_text</code></td><td><em>Per view.</em> Saves the table HTML.</td></tr>
         <tr><td>28</td><td><strong>Draw Map</strong></td><td><code>draw_map</code></td><td><em>Per view.</em> The Home Range Map.</td></tr>
         <tr><td>29</td><td><strong>Create Table Widget Single View</strong></td><td><code>create_table_widget_single_view</code></td><td>The "Occupancy" dashboard widget.</td></tr>
-        <tr><td>30</td><td><strong>Persist Text</strong></td><td><code>persist_text</code></td><td><em>Per view.</em> Saves the map HTML.</td></tr>
+        <tr><td>30</td><td><strong>Persist Text</strong></td><td><code>persist_text</code></td><td><em>Per view.</em> Saves the map as <code>&lt;hash&gt;_home_range_map.html</code>.</td></tr>
         <tr><td>31</td><td><strong>Merge Widget Views</strong></td><td><code>merge_widget_views</code></td><td>Combines the table views into one widget.</td></tr>
         <tr><td>32</td><td><strong>Create Map Widget Single View</strong></td><td><code>create_map_widget_single_view</code></td><td>The "Home Range Map" dashboard widget.</td></tr>
         <tr><td>33</td><td><strong>Merge Widget Views</strong></td><td><code>merge_widget_views</code></td><td>Combines the map views into one widget.</td></tr>
-        <tr><td>34</td><td><strong>Gather Dashboard</strong></td><td><code>gather_dashboard</code></td><td>Assembles the dashboard.</td></tr>
+        <tr><td>34</td><td><strong>Occupancy CSV Files</strong></td><td><code>create_files_single_view</code></td><td>Each view's CSV as a file of that view.</td></tr>
+        <tr><td>35</td><td><strong>Merge Occupancy CSV Files</strong></td><td><code>merge_file_views</code></td><td>Combines the CSV files of all views.</td></tr>
+        <tr><td>36</td><td><strong>Home Range Map Files</strong></td><td><code>create_files_single_view</code></td><td>Each view's map file as a file of that view.</td></tr>
+        <tr><td>37</td><td><strong>Merge Home Range Map Files</strong></td><td><code>merge_file_views</code></td><td>Combines the map files of all views.</td></tr>
+        <tr><td>38</td><td><strong>Gather Dashboard</strong></td><td><code>gather_dashboard</code></td><td>Assembles the dashboard, with each view's CSV and map file attached.</td></tr>
       </tbody>
     </table>
 
     <h2>Form overrides</h2>
     <p><code>spec.yaml</code>'s <code>rjsf-overrides</code> change the run form:</p>
     <ul>
-      <li><strong>Subject Group Name</strong> is a drop-down of the data source's subject groups (<code>EarthRangerEnumResolver</code>).</li>
-      <li><strong>Group by → Category</strong> offers only Subject Name (<code>extra__name</code>).</li>
-      <li><strong>Regions</strong> has its own title and help text for each way of selecting features, and starts with an empty feature set list.</li>
+      <li><strong>Subject Group Name</strong> is a drop-down of the data source's subject groups (<code>EarthRangerEnumResolver</code>, type <code>subject_group_name</code>).</li>
+      <li><strong>Feature Group</strong> is a drop-down of the data source's feature groups (<code>EarthRangerEnumResolver</code>, type <code>spatial_feature_group</code>).</li>
+      <li><strong>Group by → Category</strong> offers only Subject Name (<code>subject_name</code>).</li>
     </ul>
-    <p class="note">Don't add <code>additionalProperties: false</code> to the Regions options. Ecoscope Desktop validates the form with AJV's <code>removeAdditional</code>, which then deletes the list while the form works out the selected option, so <strong>Add</strong> appears to do nothing.</p>
+    <p class="note">An override that replaces a whole field, as these two drop-downs do, must restate its <code>title</code>. Without one the form shows the parameter's raw name (<code>subject_group_name</code>).</p>
 
     <h2>Task packages</h2>
     <table>
       <thead><tr><th>Package</th><th>Version</th><th>Used for</th></tr></thead>
       <tbody>
-        <tr><td><code>ecoscope-platform</code></td><td>==2.25.3</td><td>Observations, relocations, trajectories, ETD, grouping, tables and widgets</td></tr>
-        <tr><td><code>ecoscope-workflows-ext-mep</code></td><td>==1.10.3</td><td><code>get_features</code>, <code>compute_region_occupancy</code>, <code>style_spatial_features</code></td></tr>
-        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>==0.1.0rc14</td><td>Map layers and drawing the map</td></tr>
-        <tr><td><code>ecoscope-workflows-ext-ste</code></td><td>==0.0.0rc1</td><td>Region styling (via <code>style_spatial_features</code>)</td></tr>
-        <tr><td><code>ecoscope-workflows-ext-mnc</code></td><td>==1.0.6</td><td>Shared tasks</td></tr>
-        <tr><td><code>ecoscope-workflows-ext-big-life</code></td><td>==1.0.2</td><td>Shared tasks</td></tr>
+        <tr><td><code>ecoscope-platform</code></td><td>==2.49.1</td><td>Observations, feature groups, relocations, trajectories, home ranges per subject, grouping, map layers, the map, tables, widgets and dashboard files</td></tr>
+        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.7.*</td><td><code>compute_region_occupancy</code>, <code>combine_map_layers_pydeck</code>, <code>view_state_from_gdf_pydeck</code></td></tr>
       </tbody>
     </table>
-    <p>All from <code>https://repo.prefix.dev/ecoscope-workflows-custom/</code>, except <code>ecoscope-platform</code> (<code>https://repo.prefix.dev/ecoscope-workflows/</code>).</p>
+    <p><code>ecoscope-workflows-ext-custom</code> comes from <code>https://repo.prefix.dev/ecoscope-workflows-custom/</code>, and <code>ecoscope-platform</code> from <code>https://repo.prefix.dev/ecoscope-workflows/</code>.</p>
 
     <h2>Recompiling</h2>
     <p><code>spec.yaml</code> is the source; <code>ecoscope-workflows-subject-occupancy-roi-workflow/</code> is generated from it by wt-compiler.</p>
@@ -111,7 +111,19 @@
 
     <h2>Testing</h2>
     <p>Each case in <code>test-cases.yaml</code> runs the workflow with its settings:</p>
-    <pre><code>pixi run --manifest-path pixi.toml -e default bash dev/pytest-cli.sh subject_occupancy_roi --all</code></pre>
+    <pre><code>./dev/pytest-cli.sh subject-occupancy-roi --case mock --skip-setup             # every subject in one view
+./dev/pytest-cli.sh subject-occupancy-roi --case mock-by-subject --skip-setup  # one view per subject</code></pre>
+    <p>The two <code>mock</code> cases need no EarthRanger connection. They replay two files from <code>dev/mock-io/</code>:</p>
+    <ul>
+      <li><strong>Subjects</strong>: five made-up collars with a fix every hour for four weeks, written by a seeded script. Four are placed in or across the smaller census blocks; the fifth ranges outside every block, so the cases also cover a subject with no rows in the table.</li>
+      <li><strong>Regions</strong>: the "Mara Census Blocks" feature group of the MEP-DEV test EarthRanger (13 polygons, some overlapping), recorded once. Recording it again needs the MEP-DEV connection.</li>
+    </ul>
+    <p>Rerun the scripts instead of editing the files; the subjects are placed from the regions, so record the regions first:</p>
+    <pre><code>pixi run --manifest-path ecoscope-workflows-subject-occupancy-roi-workflow/pixi.toml \
+    python dev/fixtures/record_mep_dev_regions.py   # regions, needs the MEP-DEV connection
+pixi run --manifest-path ecoscope-workflows-subject-occupancy-roi-workflow/pixi.toml \
+    python dev/fixtures/build_mock_fixtures.py      # subjects, offline</code></pre>
+    <p>The <code>wildlife-dynamics</code> case is a live run and needs that connection. The thumbnail (<code>resources/thumbnail.png</code>) is the map of the <code>mock</code> case.</p>
   </main>
 
   <footer class="site-footer">
