@@ -30,9 +30,9 @@
     <ul><li>An <strong>EarthRanger</strong> data source, set up as a connection. It provides both the subjects' GPS fixes and the regions.</li></ul>
 
     <h2>3. Settings</h2>
-    <p>Only the workflow name, time range, data source and subject group must be filled in. Choosing the regions is strongly recommended.</p>
+    <p>The sections are listed in the order they appear on the form. The workflow name, data source, time range, subject group and feature group must be filled in; everything else can be left as it is.</p>
 
-    <h3>Set Workflow Details</h3>
+    <h3>Workflow Details</h3>
     <table>
       <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
@@ -41,17 +41,15 @@
       </tbody>
     </table>
 
-    <h3>Set Groupers</h3>
-    <p>How the dashboard is split into views.</p>
+    <h3>Data Source</h3>
     <table>
       <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
-        <tr><td>Group by</td><td>Add <strong>Category → Subject Name</strong> to give each subject its own view of the map and table. Leave the list empty to show every subject together in one view.</td><td>empty (one view)</td></tr>
+        <tr><td>Data Source <em>(required)</em></td><td>The EarthRanger connection to use. It provides both the subjects' GPS fixes and the regions.</td><td>—</td></tr>
       </tbody>
     </table>
-    <p class="note">Category is limited to <strong>Subject Name</strong>. The form also offers <strong>Time</strong> and <strong>Spatial</strong> grouping, but this workflow doesn't support them yet, so leave them out.</p>
 
-    <h3>Set Time Range</h3>
+    <h3>Time Range</h3>
     <table>
       <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
@@ -61,31 +59,7 @@
       </tbody>
     </table>
 
-    <h3>Connect to EarthRanger</h3>
-    <table>
-      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
-      <tbody>
-        <tr><td>Data source <em>(required)</em></td><td>The EarthRanger connection to use</td><td>—</td></tr>
-      </tbody>
-    </table>
-
-    <h3>Basemap URLs</h3>
-    <p>The map imagery under the home ranges and regions. The defaults can be left as they are.</p>
-
-    <h3>Regions</h3>
-    <p>The EarthRanger features to measure occupancy in. They are also drawn on the map.</p>
-    <table>
-      <thead><tr><th>Select regions by</th><th>Field</th><th>Description</th></tr></thead>
-      <tbody>
-        <tr><td>Feature sets <em>(default)</em></td><td>Feature set names</td><td>Every feature in each named set becomes a region, e.g. <code>Boundaries</code>. Leave empty to use every feature set on the site.</td></tr>
-        <tr><td>Feature types</td><td>Feature type names</td><td>Every feature of these types becomes a region, e.g. <code>Conservancy</code> or <code>Park</code>, whichever set it is in.</td></tr>
-        <tr><td>Feature IDs</td><td>Feature IDs</td><td>Individual features, by their EarthRanger ID.</td></tr>
-      </tbody>
-    </table>
-    <p>Click <strong>Add</strong> under the chosen option for each name or ID. Names must match EarthRanger exactly, including capitals; a wrong name stops the run with a list of the names that exist.</p>
-    <p class="note">Leaving Feature sets empty fetches every feature on the site, which can include large sets such as roads. Name the sets or types you need to keep runs quick.</p>
-
-    <h3>Subject Group Name</h3>
+    <h3>Subject Group</h3>
     <table>
       <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
@@ -93,23 +67,48 @@
       </tbody>
     </table>
 
+    <h3>Regions</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Feature Group <em>(required)</em></td><td>The EarthRanger feature group whose polygons are the regions to measure occupancy in, picked from a drop-down of the data source's feature groups. Every feature in the group becomes a region, and the regions are outlined on the map. Only polygons are measured; lines and points are drawn but left out of the table.</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p class="note">To use a different set of regions, make a feature group for them in EarthRanger (or ask your EarthRanger administrator to). It then appears in the drop-down.</p>
+
+    <h3>Group Data</h3>
+    <p>How the dashboard is split into views.</p>
+    <table>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>Group by</td><td>Add <strong>Category → Subject Name</strong> to give each subject its own view of the map and table. Leave the list empty to show every subject together in one view.</td><td>empty (one view)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Map Base Layers <em>(advanced)</em></h3>
+    <p>The map imagery under the home ranges and regions. The defaults can be left as they are.</p>
+
+    <h3>Trajectory Segment Filter <em>(advanced)</em></h3>
+    <p>Limits on the length, duration and speed of the track segments used for the home ranges. The defaults drop only implausible segments (shorter than 0.001 m or longer than 100 km, under 1 second or over 2 days, slower than 0.01 km/h or faster than 500 km/h) and can be left as they are.</p>
+
     <h2>4. Run it and read the results</h2>
     <p>Click <strong>Submit</strong>. When the run finishes, the dashboard shows:</p>
     <ul>
-      <li><strong>Home Range Map</strong>: each subject's home range, coloured from the core (50%) to the outer edge (99.9%), over the regions.</li>
+      <li><strong>Home Range Map</strong>: each subject's home range, coloured from the core (50%) to the outer edge (99.9%), over the outlines of the regions. Hover a home range to see whose it is and its percentile; hover a region to see its name.</li>
       <li><strong>Occupancy</strong>: one row per subject and region its home range reaches.</li>
     </ul>
     <table>
       <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
       <tbody>
         <tr><td>Subject Name</td><td>The subject</td></tr>
-        <tr><td>region</td><td>The region's name, from the feature's name (or a numbered "Region n" if it has none)</td></tr>
+        <tr><td>Region</td><td>The region's name, from the feature's name (or a numbered "Region n" if it has none)</td></tr>
         <tr><td>Region Area (km²)</td><td>The whole region's area</td></tr>
         <tr><td>Area Covered (km²)</td><td>The part of the region inside the subject's 99.9% home range</td></tr>
-        <tr><td>Occupancy (%)</td><td>Area Covered ÷ Region Area × 100</td></tr>
+        <tr><td>Occupancy (%)</td><td>Area Covered ÷ Region Area × 100: the share of the <strong>region</strong> the home range covers</td></tr>
+        <tr><td>Share of Home Range (%)</td><td>Area Covered ÷ home range area × 100: the share of the <strong>home range</strong> that lies inside the region. Over regions that overlap it can add up to more than 100.</td></tr>
       </tbody>
     </table>
-    <p>Regions the home range doesn't reach, and lines and points such as roads, aren't listed. The table is also saved as CSV in the results folder (<code>ECOSCOPE_WORKFLOWS_RESULTS</code>).</p>
+    <p>Regions the home range doesn't reach, and lines and points such as roads, aren't listed. Each dashboard view also carries two files: its table as a CSV (<code>subject_occupancy_….csv</code>, with the same column names as the table) and its map as a stand-alone HTML file (<code>…_home_range_map.html</code>). Both are also in the results folder (<code>ECOSCOPE_WORKFLOWS_RESULTS</code>).</p>
   </main>
 
   <footer class="site-footer">

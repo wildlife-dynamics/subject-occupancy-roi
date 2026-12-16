@@ -1,28 +1,67 @@
-designer-run:
-  name: subject-occupancy-roi
-  description: The values used with ▶ Run in the designer.
+# Test cases for dev/pytest-cli.sh. With mock_io, EarthRanger is not called: the subject
+# group and the feature group are replayed from dev/mock-io/. The subjects are five made-up
+# collars (dev/fixtures/build_mock_fixtures.py, 1 to 29 March 2026); the regions are MEP-DEV's
+# "Mara Census Blocks" feature group (dev/fixtures/record_mep_dev_regions.py). The names given
+# below are placeholders.
+mock:
+  name: Mock data, one view
+  description: >-
+    Offline run on the fixtures in dev/mock-io: every subject's home range in one view.
+    The thumbnail is this case's map.
+  mock_io: true
   params:
     workflow_details:
-      name: ab
+      name: Subject occupancy, synthetic data
+    er_connection:
+      data_source:
+        name: mock
+    time_range:
+      since: '2026-03-01T00:00:00'
+      until: '2026-03-29T00:00:00'
+    subjectgroup_observations:
+      subject_group_name: Synthetic collars
+    regions:
+      spatial_features_group_name: Mara Census Blocks
 
-sample-er:
-  name: Sample EarthRanger
+mock-by-subject:
+  name: Mock data, one view per subject
   description: >-
-    Live run against the local Sample EarthRanger (Africa scenario): the Laikipia giraffes'
-    home ranges over the Laikipia Conservancies Display Category.
+    Offline run on the fixtures in dev/mock-io, grouped by Subject Name: one dashboard view
+    per subject. Echo ranges outside every region, so its view has a map and no table.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Subject occupancy by subject, synthetic data
+    er_connection:
+      data_source:
+        name: mock
+    time_range:
+      since: '2026-03-01T00:00:00'
+      until: '2026-03-29T00:00:00'
+    subjectgroup_observations:
+      subject_group_name: Synthetic collars
+    regions:
+      spatial_features_group_name: Mara Census Blocks
+    groupers:
+      groupers:
+        - index_name: subject_name
+
+wildlife-dynamics:
+  name: Wildlife Dynamics
+  description: >-
+    Live run against the Wildlife Dynamics test instance: the Martial Eagles' home ranges
+    over the two regions of the ROIs feature group, July 2026.
   mock_io: false
   params:
     workflow_details:
-      name: Giraffe occupancy, Laikipia
+      name: Martial Eagle occupancy, Mara ROIs
     er_connection:
       data_source:
-        name: Sample EarthRanger
+        name: Wildlife Dynamics
     time_range:
-      since: '2026-06-01T00:00:00'
-      until: '2026-08-31T23:59:59'
+      since: '2026-07-01T00:00:00'
+      until: '2026-07-31T23:59:59'
     subjectgroup_observations:
-      subject_group_name: Giraffes
-    earthranger_features:
-      selection:
-        feature_set_names:
-        - Laikipia Conservancies
+      subject_group_name: Martial Eagles
+    regions:
+      spatial_features_group_name: ROIs

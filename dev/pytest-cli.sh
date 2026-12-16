@@ -147,6 +147,27 @@ run_single_test_case() {
     # Export ECOSCOPE_WORKFLOWS_RESULTS for workflow to use
     export ECOSCOPE_WORKFLOWS_RESULTS="file://${results_dir}"
 
+    # Mock IO: serve the synthetic subjects and regions built by dev/fixtures/build_mock_fixtures.py
+    # instead of the platform's built-in examples, whose regions are far larger than its tracks.
+    unset WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_SUBJECTGROUP_OBSERVATIONS
+    unset WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_SPATIAL_FEATURES_GROUP
+    if [ "$use_mock_io" = "true" ]; then
+        mock_obs="${repo_root}/dev/mock-io/get-subjectgroup-observations.example-return.parquet"
+        mock_regions="${repo_root}/dev/mock-io/get-spatial-features-group.example-return.parquet"
+        for mock_file in "$mock_obs" "$mock_regions"; do
+            if [ ! -f "$mock_file" ]; then
+                echo "✗ $test_case — mock data missing: $mock_file (build it with dev/fixtures/build_mock_fixtures.py)"
+                return 1
+            fi
+        done
+        if command -v cygpath > /dev/null 2>&1; then
+            mock_obs=$(cygpath -m "$mock_obs")
+            mock_regions=$(cygpath -m "$mock_regions")
+        fi
+        export WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_SUBJECTGROUP_OBSERVATIONS="$mock_obs"
+        export WT_TASK_MOCK_IO__ECOSCOPE_PLATFORM_TASKS_IO_GET_SPATIAL_FEATURES_GROUP="$mock_regions"
+    fi
+
     # Extract params for this test case
     params_file="${results_dir}/params.yaml"
     yq ".\"${test_case}\".params" "$test_cases_file" > "$params_file"

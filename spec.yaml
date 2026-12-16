@@ -3,9 +3,9 @@ metadata:
   name: Subject Occupancy in Regions
   description: >-
     Estimates each subject's home range from its EarthRanger GPS tracks, then measures how much
-    of each region of interest (for example a conservancy, park or census block, chosen by
-    Display Category, Feature Type or feature ID) that home range covers, shown as a map of the
-    home ranges over the regions and a table of each subject's occupancy per region.
+    of each region of interest (the polygons of an EarthRanger feature group, for example
+    conservancies, parks or census blocks) that home range covers, shown as a map of the home
+    ranges over the regions and a table of each subject's occupancy per region.
   maintainers:
     - name: Tevin Temu
       email: tevin@wildlifedynamics.com
@@ -15,520 +15,581 @@ metadata:
       type: map
       description: >-
         Each subject's elliptical time-density home range, coloured by percentile, drawn over
-        the chosen regions in their EarthRanger colours.
+        the outlines of the chosen regions.
       indicators:
         - name: Home range
     - name: Occupancy
       type: table
       description: >-
         For each subject and each region its home range reaches: region area, area covered
-        (km²) and occupancy (%).
+        (km²), occupancy (%) and the share of the home range inside the region (%).
       indicators:
         - name: Region occupancy
     - name: Occupancy CSV
       type: file
-      description: The occupancy table as a CSV file, one per dashboard view.
+      description: >-
+        The occupancy table as a CSV file, one per dashboard view, attached to the view along
+        with its map file.
       indicators:
         - name: Region occupancy
   license: BSD-3-Clause
   repository: https://github.com/wildlife-dynamics/subject-occupancy-roi
   documentation: https://github.com/wildlife-dynamics/subject-occupancy-roi#readme
   readme: README.md
-  keywords: [occupancy, home-range, etd, regions, roi, features, earthranger]
+  keywords: [occupancy, home-range, etd, regions, roi, feature-group, earthranger]
   thumbnail: resources/thumbnail.png
 
 requirements:
-- name: ecoscope-platform
-  version: ==2.25.3
-  channel: https://repo.prefix.dev/ecoscope-workflows/
+  - name: ecoscope-platform
+    version: ==2.49.1
+    channel: https://repo.prefix.dev/ecoscope-workflows/
 
-- name: ecoscope-workflows-ext-custom
-  version: ==0.1.4
-  channel: https://repo.prefix.dev/ecoscope-workflows-custom/
+  - name: ecoscope-workflows-ext-custom
+    version: "0.3.7.*"
+    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
-- name: ecoscope-workflows-ext-ste
-  version: ==0.0.24
-  channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-- name: ecoscope-workflows-ext-mep
-  version: ==1.10.7
-  channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-- name: pydeck
-  version: ==0.9.2
-  channel: conda-forge
+  - name: pydeck
+    version: ==0.9.2
+    channel: conda-forge
 
 rjsf-overrides:
   properties:
     # Turn the free-text subject group field into a drop-down of the chosen
     # EarthRanger site's subject group names.
     subjectgroup_observations.properties.subject_group_name:
+      title: Subject Group Name
       type: string
       description: >-
         The EarthRanger subject group whose home ranges are measured, picked from the chosen data
         source's subject groups. ⚠️ The use of a group with mixed subtypes could lead to unexpected results.
       ecoscope:transform:
-      - transformer: EarthRangerEnumResolver
-        transformer_kws:
-          type: subject_group_name
-          depends_on: properties.er_connection.properties.data_source.properties.name
+        - transformer: EarthRangerEnumResolver
+          transformer_kws:
+            type: subject_group_name
+            depends_on: properties.er_connection.properties.data_source.properties.name
 
-    # Groupers: the Category option can only group by subject name; the Time and Spatial options are kept.
+    # Regions: a drop-down of the chosen EarthRanger site's feature groups.
+    regions.properties.spatial_features_group_name:
+      title: Feature Group
+      type: string
+      description: >-
+        The EarthRanger feature group whose polygons are the regions (e.g. conservancies, parks or
+        blocks) to measure each subject's occupancy in, picked from the chosen data source's feature
+        groups. The regions are also outlined on the map. Only polygons are measured; lines and
+        points are drawn but left out of the occupancy table.
+      ecoscope:transform:
+        - transformer: EarthRangerEnumResolver
+          transformer_kws:
+            type: spatial_feature_group
+            depends_on: properties.er_connection.properties.data_source.properties.name
+
+    # Groupers: the Category option can only group by subject name.
     groupers.properties.groupers.description: >-
       Specify how the data should be grouped to create the views for your dashboard. This field is optional; if left blank, all the data will appear in a single view.
     groupers.properties.groupers.items.anyOf:
-    - type: object
-      title: Category
-      properties:
-        index_name:
-          title: Category
-          type: string
-          oneOf:
-          - const: extra__name
-            title: Subject Name
-          default: extra__name
-      required:
-      - index_name
-
-    # Regions: which EarthRanger features to measure occupancy in and draw on the map.
-    # Don't add `additionalProperties: false` to the options below: Ecoscope Desktop validates with AJV's
-    # removeAdditional, which would then wipe the list while the form works out the selected option.
-    earthranger_features.title: Regions
-    earthranger_features.description: >-
-      The EarthRanger features (e.g. conservancies, parks or blocks) to measure each subject's
-      occupancy in. They are also drawn on the map. Only polygons are measured; lines and points
-      are drawn but skipped in the occupancy table.
-    earthranger_features.properties.selection.title: Select regions by
-    earthranger_features.properties.selection.description: >-
-      Choose how to pick the regions: by Display Category, by Feature Type, or individual features
-      by ID. Names must match EarthRanger exactly, including capitals.
-    earthranger_features.properties.selection.default:
-      feature_set_names: []
-    earthranger_features.properties.selection.anyOf:
-    - type: object
-      title: Display Category
-      properties:
-        feature_set_names:
-          title: Select the Display Category you wish to use for the region of interest polygons
-          type: array
-          items:
+      - type: object
+        title: Category
+        properties:
+          index_name:
+            title: Category
             type: string
-    - type: object
-      title: Feature Type
-      required:
-      - feature_type_names
-      properties:
-        feature_type_names:
-          title: Select the Feature Type you wish to use for the region of interest polygons
-          type: array
-          minItems: 1
-          items:
-            type: string
-    - type: object
-      title: Feature IDs
-      required:
-      - feature_ids
-      properties:
-        feature_ids:
-          title: Feature IDs
-          type: array
-          minItems: 1
-          items:
-            type: string
-          description: >-
-            IDs of individual EarthRanger features to use, as shown in the feature's URL in
-            EarthRanger.
+            oneOf:
+              - const: subject_name
+                title: Subject Name
+            default: subject_name
+        required:
+          - index_name
 
 task-instance-defaults:
   skipif:
     conditions:
-    - any_is_empty_df
-    - any_dependency_skipped
+      - any_is_empty_df
+      - any_dependency_skipped
 
 workflow:
-- name: Workflow Details
-  id: workflow_details
-  task: set_workflow_details
+  - name: Workflow Details
+    id: workflow_details
+    task: set_workflow_details
 
-- name: Data Source
-  id: er_connection
-  task: set_er_connection
+  - name: Data Source
+    id: er_connection
+    task: set_er_connection
 
-- name: Time Range
-  id: time_range
-  task: set_time_range
-  partial:
-    time_format: '%d %b %Y %H:%M:%S'
+  - name: Time Range
+    id: time_range
+    task: set_time_range
+    partial:
+      time_format: '%d %b %Y %H:%M:%S'
 
-- name: Subject Group
-  id: subjectgroup_observations
-  task: get_subjectgroup_observations
-  partial:
-    time_range: ${{ workflow.time_range.return }}
-    client: ${{ workflow.er_connection.return }}
-    raise_on_empty: true
-    include_details: false
-    include_subjectsource_details: false
-    filter: clean
-    include_subject_additional: false
+  - name: Subject Group
+    id: subjectgroup_observations
+    task: get_subjectgroup_observations
+    partial:
+      time_range: ${{ workflow.time_range.return }}
+      client: ${{ workflow.er_connection.return }}
+      raise_on_empty: true
+      include_details: false
+      include_subjectsource_details: false
+      filter: clean
+      include_subject_additional: false
 
-- name: Group Data
-  id: groupers
-  task: set_groupers
+  # The regions of interest: every feature of the chosen EarthRanger feature group.
+  - name: Regions
+    id: regions
+    task: get_spatial_features_group
+    partial:
+      client: ${{ workflow.er_connection.return }}
 
-- name: Map Base Layers
-  id: base_maps_pydeck
-  task: set_base_maps
+  - name: Group Data
+    id: groupers
+    task: set_groupers
 
-- name: Get Features
-  id: earthranger_features
-  task: get_features
-  partial:
-    client: ${{ workflow.er_connection.return }}
-    raise_on_empty: false
+  - name: Map Base Layers
+    id: base_maps_pydeck
+    task: set_base_maps
 
-- name: Convert CRS
-  id: convert_er_features_mercator
-  task: convert_crs
-  partial:
-    df: ${{ workflow.earthranger_features.return }}
-    crs: EPSG:3857
+  - name: Process Relocations
+    id: relocations
+    task: process_relocations
+    partial:
+      observations: ${{ workflow.subjectgroup_observations.return }}
+      filter_point_coords:
+        - x: 180
+          y: 90
 
-- name: Process Relocations
-  id: relocations
-  task: process_relocations
-  partial:
-    observations: ${{ workflow.subjectgroup_observations.return }}
-    filter_point_coords:
-    - x: 180
-      y: 90
-    - x: 0
-      y: 0
-    - x: 1
-      y: 1
-    relocs_columns:
-    - groupby_col
-    - fixtime
-    - junk_status
-    - geometry
-    - extra__subject__name
-    - extra__subject__hex
-    - extra__subject__sex
-    - extra__created_at
-    - extra__subject__subject_subtype
+        - x: 0
+          y: 0
 
-- name: Style Spatial Features
-  id: spatial_features_styled
-  task: style_spatial_features
-  partial:
-    client: ${{ workflow.er_connection.return }}
-    features: ${{ workflow.earthranger_features.return }}
-    legend_title: Map Layers
-    style: []
-    group_by: feature_type
+        - x: 1
+          y: 1
+      relocs_columns:
+        - groupby_col
+        - fixtime
+        - junk_status
+        - geometry
+        - extra__subject__name
+        - extra__subject__hex
+        - extra__subject__sex
+        - extra__created_at
+        - extra__subject__subject_subtype
 
-- name: Trajectory Segment Filter
-  id: to_trajectory
-  task: relocations_to_trajectory
-  partial:
-    relocations: ${{ workflow.relocations.return }}
+  - name: Trajectory Segment Filter
+    id: to_trajectory
+    task: relocations_to_trajectory
+    partial:
+      relocations: ${{ workflow.relocations.return }}
+      trajectory_segment_filter_overrides: null
+      trajectory_segment_filter_override_column: null
 
-- name: Create Spatial Features Layer
-  id: spatial_features_layer
-  task: ecoscope_workflows_ext_ste.tasks.results.create_spatial_features_layer
-  partial:
-    geodataframes:
-    - ${{ workflow.spatial_features_styled.return }}
+  # Only the name and shape of each region go on the map (the rest of EarthRanger's feature
+  # record would only make the map file heavier).
+  - name: Region Names and Shapes
+    id: region_shapes
+    task: map_columns
+    partial:
+      df: ${{ workflow.regions.return }}
+      rename_columns:
+        name: Region
+      drop_columns: []
+      retain_columns:
+        - name
+        - geometry
+      raise_if_not_found: true
+      duplicate_strategy: suffix
 
-- name: Split Groups
-  id: groups
-  task: split_groups
-  partial:
-    df: ${{ workflow.to_trajectory.return }}
-    groupers: ${{ workflow.groupers.return }}
+  # The regions as outlines with a faint fill, so hovering one shows its name. The same
+  # layer is drawn under the home ranges of every view.
+  - name: Create Regions Layer
+    id: regions_layer
+    task: create_geojson_layer
+    partial:
+      geodataframe: ${{ workflow.region_shapes.return }}
+      data_url: null
+      layer_style:
+        filled: true
+        stroked: true
+        get_fill_color: [40, 40, 40, 6]
+        get_line_color: [40, 40, 40, 255]
+        get_line_width: 1.5
+        line_width_units: pixels
+      legend:
+        title: Regions
+        values:
+          - label: Region boundary
+            color: rgba(40, 40, 40, 1)
+      zoom: false
+      tooltip_columns:
+        - Region
 
-- name: Calculate Elliptical Time Density Grouped
-  id: grouped_etd
-  task: calculate_elliptical_time_density_grouped
-  partial:
-    groupby_cols:
-    - extra__name
-    percentiles:
-    - 50
-    - 60
-    - 70
-    - 80
-    - 90
-    - 95
-    - 99.9
-    cell_size:
-      auto_scale_or_custom: Auto-scale
-    drop_null_groups: true
-  mapvalues:
-    argnames:
-    - gdf
-    argvalues: ${{ workflow.groups.return }}
+  # A plain column name for the subject, so the dashboard's view selector reads "Subject Name".
+  - name: Name Subject Column
+    id: named_trajectories
+    task: map_columns
+    partial:
+      df: ${{ workflow.to_trajectory.return }}
+      rename_columns:
+        extra__name: subject_name
+      drop_columns: []
+      retain_columns: []
+      raise_if_not_found: true
+      duplicate_strategy: suffix
 
-- name: Filter Rows
-  id: filter_percentile_rows
-  task: filter_rows
-  partial:
-    column_name: percentile
-    op: gt
-    value: 95
-    reset_index: false
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.grouped_etd.return }}
+  - name: Split Groups
+    id: groups
+    task: split_groups
+    partial:
+      df: ${{ workflow.named_trajectories.return }}
+      groupers: ${{ workflow.groupers.return }}
 
-- name: Convert CRS
-  id: etd_projected
-  task: convert_crs
-  partial:
-    crs: EPSG:4326
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.grouped_etd.return }}
+  # One elliptical time density (ETD) home range per subject in each view. The method and
+  # its settings are fixed here; speed_settings is what marks these args as ETD.
+  - name: Calculate Home Ranges
+    id: grouped_etd
+    task: call_home_range_from_args
+    partial:
+      args:
+        crs: EPSG:3857
+        grid_cell_size_settings:
+          auto_scale_or_custom_cell_size:
+            auto_scale_or_custom: Auto-scale
+        speed_settings:
+          max_speed_factor: 1.05
+        expansion_factor_settings:
+          expansion_factor: 1.3
+        percentiles:
+          - 50
+          - 60
+          - 70
+          - 80
+          - 90
+          - 95
+          - 99.9
+      groupby_cols:
+        - subject_name
+      drop_null_groups: true
+    mapvalues:
+      argnames:
+        - trajectory_gdf
+      argvalues: ${{ workflow.groups.return }}
 
-- name: Compute View State From Gdf
-  id: view_state_from_gdf
-  task: compute_view_state_from_gdf
-  partial:
-    max_zoom: 13
-    pitch: 0
-    bearing: 0
-  mapvalues:
-    argnames:
-    - gdf
-    argvalues: ${{ workflow.grouped_etd.return }}
+  - name: Convert CRS
+    id: etd_projected
+    task: convert_crs
+    partial:
+      crs: EPSG:4326
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.grouped_etd.return }}
 
-- name: Apply Color Map
-  id: percentile_color_map
-  task: apply_color_map
-  partial:
-    input_column_name: percentile
-    colormap: RdYlGn
-    output_column_name: percentile_colors
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.etd_projected.return }}
+  - name: Compute View State From Gdf
+    id: view_state_from_gdf
+    task: view_state_from_gdf_pydeck
+    partial:
+      max_zoom: 13
+      pitch: 0
+      bearing: 0
+    mapvalues:
+      argnames:
+        - gdf
+      argvalues: ${{ workflow.grouped_etd.return }}
 
-- name: Compute Region Occupancy
-  id: region_occupancy
-  task: compute_region_occupancy
-  partial:
-    regions_gdf: ${{ workflow.convert_er_features_mercator.return }}
-    subject_column: extra__name
-    region_column: null
-    percentile: 99.9
-  mapvalues:
-    argnames:
-    - etd_gdf
-    argvalues: ${{ workflow.filter_percentile_rows.return }}
+  - name: Apply Color Map
+    id: percentile_color_map
+    task: apply_color_map
+    partial:
+      input_column_name: percentile
+      colormap: RdYlGn
+      output_column_name: percentile_colors
+      no_data_value: null
+      no_data_color: null
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.etd_projected.return }}
 
-- name: Filter Rows
-  id: exclude_null_values
-  task: filter_rows
-  partial:
-    column_name: area_sqkm
-    op: gt
-    value: 0
-    reset_index: true
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.region_occupancy.return }}
+  # Each subject's 99.9th percentile home range against every region. Areas are measured in
+  # the home ranges' local UTM zone, whatever CRS the inputs are in.
+  - name: Compute Region Occupancy
+    id: region_occupancy
+    task: compute_region_occupancy
+    partial:
+      regions_gdf: ${{ workflow.regions.return }}
+      subject_column: subject_name
+      region_column: name
+      percentile: 99.9
+    mapvalues:
+      argnames:
+        - etd_gdf
+      argvalues: ${{ workflow.grouped_etd.return }}
 
-- name: Create Geojson Layer
-  id: geojson_layer
-  task: create_geojson_layer
-  partial:
-    tooltip_columns: 
-      - percentile 
-      - percentile_colors
-    layer_style:
-      auto_highlight: false
-      opacity: 0.225
-      pickable: true
-      filled: true
-      stroked: true
-      extruded: false
-      wireframe: false
-      get_fill_color: percentile_colors
-      get_line_color: '[0, 0, 0]'
-      get_line_width: 0.35
-      get_elevation: null
-      get_point_radius: 1
-      line_width_units: pixels
-      line_width_scale: 1
-      line_width_min_pixels: 0
-      line_width_max_pixels: null
-      line_miter_limit: 4
-      line_joint_rounded: false
-      elevation_scale: 1
-      point_radius_units: pixels
-      point_radius_scale: 1
-      point_radius_min_pixels: 0
-      point_radius_max_pixels: null
-      billboard: false
-    legend:
-      title: Home Range
-      label_column: percentile
-      color_column: percentile_colors
-      sort: ascending
-      label_suffix: null
-    data_url: null
-  mapvalues:
-    argnames:
-    - geodataframe
-    argvalues: ${{ workflow.percentile_color_map.return }}
+  # Leave out the regions a subject's home range doesn't reach.
+  - name: Filter Rows
+    id: exclude_null_values
+    task: filter_df
+    partial:
+      column_name: area_sqkm
+      op: gt
+      value: "0"
+      reset_index: true
+      values: null
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.region_occupancy.return }}
 
-- name: Persist Df
-  id: region_occupancy_df
-  task: persist_df
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-    filename: null
-    filetype: csv
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.exclude_null_values.return }}
+  # Display names for what the home range tooltip and legend show.
+  - name: Label Home Range Columns
+    id: home_range_labelled
+    task: map_columns
+    partial:
+      rename_columns:
+        subject_name: Subject Name
+        percentile: Percentile
+      drop_columns: []
+      retain_columns: []
+      raise_if_not_found: true
+      duplicate_strategy: suffix
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.percentile_color_map.return }}
 
-- name: Combine Deckgl Map Layers
-  id: deckgl_map_layers
-  task: combine_deckgl_map_layers
-  partial:
-    static_layers: ${{ workflow.spatial_features_layer.return }}
-  mapvalues:
-    argnames:
-    - grouped_layers
-    argvalues: ${{ workflow.geojson_layer.return }}
+  - name: Create Geojson Layer
+    id: geojson_layer
+    task: create_geojson_layer
+    partial:
+      tooltip_columns:
+        - Subject Name
+        - Percentile
+      layer_style:
+        auto_highlight: false
+        opacity: 0.225
+        pickable: true
+        filled: true
+        stroked: true
+        extruded: false
+        wireframe: false
+        get_fill_color: percentile_colors
+        get_line_color: '[0, 0, 0]'
+        get_line_width: 0.35
+        get_elevation: null
+        get_point_radius: 1
+        line_width_units: pixels
+        line_width_scale: 1
+        line_width_min_pixels: 0
+        line_width_max_pixels: null
+        line_miter_limit: 4
+        line_joint_rounded: false
+        elevation_scale: 1
+        point_radius_units: pixels
+        point_radius_scale: 1
+        point_radius_min_pixels: 0
+        point_radius_max_pixels: null
+        billboard: false
+      legend:
+        title: Home Range
+        label_column: Percentile
+        color_column: percentile_colors
+        sort: ascending
+        label_suffix: null
+      data_url: null
+    mapvalues:
+      argnames:
+        - geodataframe
+      argvalues: ${{ workflow.home_range_labelled.return }}
 
-- name: Map Columns
-  id: map_occupancy_columns
-  task: map_columns
-  partial:
-    rename_columns:
-      extra__name: Subject Name
-      region_area_sqkm: Region Area (km²)
-      area_sqkm: Area Covered (km²)
-      occupancy_pct: Occupancy (%)
-    drop_columns: []
-    retain_columns: []
-    raise_if_not_found: true
-    duplicate_strategy: suffix
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.exclude_null_values.return }}
+  # Regions under the home ranges; the regions' legend entry is kept.
+  - name: Combine Map Layers
+    id: deckgl_map_layers
+    task: combine_map_layers_pydeck
+    partial:
+      static_layers: ${{ workflow.regions_layer.return }}
+    mapvalues:
+      argnames:
+        - grouped_layers
+      argvalues: ${{ workflow.geojson_layer.return }}
 
-- name: Draw Table
-  id: region_occupancy_table
-  task: draw_table
-  partial:
-    columns: null
-    table_config: null
-  mapvalues:
-    argnames:
-    - dataframe
-    argvalues: ${{ workflow.map_occupancy_columns.return }}
+  - name: Map Columns
+    id: map_occupancy_columns
+    task: map_columns
+    partial:
+      rename_columns:
+        subject_name: Subject Name
+        region: Region
+        region_area_sqkm: Region Area (km²)
+        area_sqkm: Area Covered (km²)
+        occupancy_pct: Occupancy (%)
+        range_pct: Share of Home Range (%)
+      drop_columns: []
+      retain_columns: []
+      raise_if_not_found: true
+      duplicate_strategy: suffix
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.exclude_null_values.return }}
 
-- name: Groupbykey
-  id: groupbykey_step
-  task: groupbykey
-  partial:
-    iterables:
-    - ${{ workflow.view_state_from_gdf.return }}
-    - ${{ workflow.deckgl_map_layers.return }}
+  # The table as the dashboard shows it, as a CSV named subject_occupancy_<hash>.csv.
+  - name: Persist Occupancy CSV
+    id: region_occupancy_df
+    task: persist_df_wrapper
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetypes:
+        - csv
+      filename_prefix: subject_occupancy
+      sanitize: false
+      columns: null
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.map_occupancy_columns.return }}
 
-- name: Persist Text
-  id: persist_occupancy_table
-  task: persist_text
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-  mapvalues:
-    argnames:
-    - text
-    argvalues: ${{ workflow.region_occupancy_table.return }}
+  - name: Draw Table
+    id: region_occupancy_table
+    task: draw_table
+    partial:
+      columns: null
+      table_config: null
+    mapvalues:
+      argnames:
+        - dataframe
+      argvalues: ${{ workflow.map_occupancy_columns.return }}
 
-- name: Draw Map
-  id: occupancy_map
-  task: draw_map
-  partial:
-    output_type: html
-    tile_layers: ${{ workflow.base_maps_pydeck.return }}
-    static: false
-    title: null
-    legend_style:
-      placement: bottom-right
-    max_zoom: 20
-  mapvalues:
-    argnames:
-    - view_state
-    - geo_layers
-    argvalues: ${{ workflow.groupbykey_step.return }}
+  - name: Groupbykey
+    id: groupbykey_step
+    task: groupbykey
+    partial:
+      iterables:
+        - ${{ workflow.view_state_from_gdf.return }}
+        - ${{ workflow.deckgl_map_layers.return }}
 
-- name: Create Table Widget Single View
-  id: occupancy_table_widget
-  task: create_table_widget_single_view
-  skipif:
-    conditions:
-    - never
-  partial:
-    title: Occupancy
-  map:
-    argnames:
-    - view
-    - data
-    argvalues: ${{ workflow.persist_occupancy_table.return }}
+  - name: Persist Text
+    id: persist_occupancy_table
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+    mapvalues:
+      argnames:
+        - text
+      argvalues: ${{ workflow.region_occupancy_table.return }}
 
-- name: Persist Text
-  id: map_occupancy_text
-  task: persist_text
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-  mapvalues:
-    argnames:
-    - text
-    argvalues: ${{ workflow.occupancy_map.return }}
+  - name: Draw Map
+    id: occupancy_map
+    task: draw_map
+    partial:
+      output_type: html
+      tile_layers: ${{ workflow.base_maps_pydeck.return }}
+      static: false
+      title: null
+      legend_style:
+        placement: bottom-right
+      max_zoom: 20
+    mapvalues:
+      argnames:
+        - view_state
+        - geo_layers
+      argvalues: ${{ workflow.groupbykey_step.return }}
 
-- name: Merge Widget Views
-  id: occupancy_widget_views
-  task: merge_widget_views
-  partial:
-    widgets: ${{ workflow.occupancy_table_widget.return }}
+  - name: Create Table Widget Single View
+    id: occupancy_table_widget
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Occupancy
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.persist_occupancy_table.return }}
 
-- name: Create Map Widget Single View
-  id: map_occupancy_widget_view
-  task: create_map_widget_single_view
-  skipif:
-    conditions:
-    - never
-  partial:
-    title: Home Range Map
-  map:
-    argnames:
-    - view
-    - data
-    argvalues: ${{ workflow.map_occupancy_text.return }}
+  - name: Persist Text
+    id: map_occupancy_text
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename_suffix: home_range_map
+    mapvalues:
+      argnames:
+        - text
+      argvalues: ${{ workflow.occupancy_map.return }}
 
-- name: Merge Widget Views
-  id: map_occupancy_widget_views
-  task: merge_widget_views
-  partial:
-    widgets: ${{ workflow.map_occupancy_widget_view.return }}
+  - name: Merge Widget Views
+    id: occupancy_widget_views
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.occupancy_table_widget.return }}
 
-- name: Gather Dashboard
-  id: dashboard
-  task: gather_dashboard
-  partial:
-    widgets:
-    - ${{ workflow.map_occupancy_widget_views.return }}
-    - ${{ workflow.occupancy_widget_views.return }}
-    details: ${{ workflow.workflow_details.return }}
-    groupers: ${{ workflow.groupers.return }}
-    time_range: ${{ workflow.time_range.return }}
+  - name: Create Map Widget Single View
+    id: map_occupancy_widget_view
+    task: create_map_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Home Range Map
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.map_occupancy_text.return }}
+
+  - name: Merge Widget Views
+    id: map_occupancy_widget_views
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.map_occupancy_widget_view.return }}
+
+  # Each view's occupancy CSV and map file, attached to the dashboard as downloads.
+  - name: Occupancy CSV Files
+    id: occupancy_csv_file_views
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    map:
+      argnames:
+        - view
+        - files
+      argvalues: ${{ workflow.region_occupancy_df.return }}
+
+  - name: Merge Occupancy CSV Files
+    id: occupancy_csv_files
+    task: merge_file_views
+    partial:
+      files: ${{ workflow.occupancy_csv_file_views.return }}
+
+  - name: Home Range Map Files
+    id: map_file_views
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    map:
+      argnames:
+        - view
+        - files
+      argvalues: ${{ workflow.map_occupancy_text.return }}
+
+  - name: Merge Home Range Map Files
+    id: map_files
+    task: merge_file_views
+    partial:
+      files: ${{ workflow.map_file_views.return }}
+
+  - name: Gather Dashboard
+    id: dashboard
+    task: gather_dashboard
+    partial:
+      widgets:
+        - ${{ workflow.map_occupancy_widget_views.return }}
+        - ${{ workflow.occupancy_widget_views.return }}
+      details: ${{ workflow.workflow_details.return }}
+      groupers: ${{ workflow.groupers.return }}
+      time_range: ${{ workflow.time_range.return }}
+      files:
+        - ${{ workflow.occupancy_csv_files.return }}
+        - ${{ workflow.map_files.return }}
