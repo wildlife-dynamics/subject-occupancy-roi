@@ -5,23 +5,24 @@
 
 ```yaml
 # fingerprint:
-artifacts_sha256_basic: d230b1438a78bc3f5cf62f0d0b1bd61a4b5b3beb7e708bba67e7b7f7d31d67af
-artifacts_sha256_strict: bc61b5d8c1a2af3f18e04aeb99387762c9c9c2b3ac0c84e40c2e2409faaf3599
+artifacts_sha256_basic: f9d609eb5814c52740230d7fd7a5999a6f6b687ef23020d6d5fbe3d0b9c62670
+artifacts_sha256_strict: 019aaa6073692e5fe3b7bc36c0c14e4f7db512febbeed3bbe2378e8f6f5b1c1d
 installed_requirements:
 - channel: https://repo.prefix.dev/ecoscope-workflows/
   name: ecoscope-platform
   version: {version: ==2.49.1}
 - channel: https://repo.prefix.dev/ecoscope-workflows-custom/
   name: ecoscope-workflows-ext-custom
-  version: {version: ==0.3.7}
+  version: {version: ==0.3.8}
 - channel: conda-forge
   name: pydeck
   version: {version: ==0.9.2}
 params_sha256: 748af31cb965d9a13875ca7a4c6c55de0d906aaa47a95d2b3a6bc3cb684cb52a
-spec_sha256: 6e341ad8d893f3e5065cba1b48aea68047b49733d5f9a0e9a4c97f1395e56ffe
+spec_sha256: 60052dc709d3ee4e1c8ca2a2e2b0a57a5bf4408d395079ca6c2412af9ee6a4f6
 
 ```
 
 # ecoscope-workflows-subject-occupancy-roi-workflow
 
 ![](graph.png)
+

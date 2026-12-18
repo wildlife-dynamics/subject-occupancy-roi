@@ -45,7 +45,7 @@ requirements:
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.3.7.*"
+    version: ==0.3.8
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -355,9 +355,56 @@ workflow:
         - df
       argvalues: ${{ workflow.percentile_color_map.return }}
 
-  - name: Create Geojson Layer
-    id: geojson_layer
-    task: create_geojson_layer
+  - name: Gate Home Ranges for Map
+    id: home_range_for_map
+    task: maybe_skip_df
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
+    partial:
+      skip: false
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.home_range_labelled.return }}
+
+  - name: Persist Home Ranges to Parquet
+    id: home_range_parquet
+    task: persist_geoarrow_for_pydeck
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: null
+    mapvalues:
+      argnames:
+        - gdf
+      argvalues: ${{ workflow.home_range_for_map.return }}
+
+  - name: Pair Home Ranges with Their Data URL
+    id: home_range_and_url
+    task: groupbykey_passthrough_skip
+    skipif:
+      conditions:
+        - never
+    partial:
+      iterables:
+        - ${{ workflow.home_range_for_map.return }}
+        - ${{ workflow.home_range_parquet.return }}
+
+  - name: Create Home Range Layer
+    id: home_range_layer
+    task: create_geoarrow_polygon_layer
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+        - all_geometry_are_none
     partial:
       tooltip_columns:
         - Subject Name
@@ -371,21 +418,14 @@ workflow:
         extruded: false
         wireframe: false
         get_fill_color: percentile_colors
-        get_line_color: '[0, 0, 0]'
+        get_line_color: [0, 0, 0]
         get_line_width: 0.35
-        get_elevation: null
-        get_point_radius: 1
         line_width_units: pixels
         line_width_scale: 1
         line_width_min_pixels: 0
         line_width_max_pixels: null
         line_miter_limit: 4
         line_joint_rounded: false
-        elevation_scale: 1
-        point_radius_units: pixels
-        point_radius_scale: 1
-        point_radius_min_pixels: 0
-        point_radius_max_pixels: null
         billboard: false
       legend:
         title: Home Range
@@ -393,11 +433,11 @@ workflow:
         color_column: percentile_colors
         sort: ascending
         label_suffix: null
-      data_url: null
     mapvalues:
       argnames:
         - geodataframe
-      argvalues: ${{ workflow.home_range_labelled.return }}
+        - data_url
+      argvalues: ${{ workflow.home_range_and_url.return }}
 
   # Regions under the home ranges; the regions' legend entry is kept.
   - name: Combine Map Layers
@@ -408,7 +448,7 @@ workflow:
     mapvalues:
       argnames:
         - grouped_layers
-      argvalues: ${{ workflow.geojson_layer.return }}
+      argvalues: ${{ workflow.home_range_layer.return }}
 
   - name: Map Columns
     id: map_occupancy_columns
@@ -479,7 +519,7 @@ workflow:
     id: occupancy_map
     task: draw_map
     partial:
-      output_type: html
+      output_type: json
       tile_layers: ${{ workflow.base_maps_pydeck.return }}
       static: false
       title: null
@@ -506,17 +546,6 @@ workflow:
         - data
       argvalues: ${{ workflow.persist_occupancy_table.return }}
 
-  - name: Persist Text
-    id: map_occupancy_text
-    task: persist_text
-    partial:
-      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      filename_suffix: home_range_map
-    mapvalues:
-      argnames:
-        - text
-      argvalues: ${{ workflow.occupancy_map.return }}
-
   - name: Merge Widget Views
     id: occupancy_widget_views
     task: merge_widget_views
@@ -525,7 +554,7 @@ workflow:
 
   - name: Create Map Widget Single View
     id: map_occupancy_widget_view
-    task: create_map_widget_single_view
+    task: create_map_v2_widget_single_view
     skipif:
       conditions:
         - never
@@ -535,7 +564,7 @@ workflow:
       argnames:
         - view
         - data
-      argvalues: ${{ workflow.map_occupancy_text.return }}
+      argvalues: ${{ workflow.occupancy_map.return }}
 
   - name: Merge Widget Views
     id: map_occupancy_widget_views
@@ -543,7 +572,7 @@ workflow:
     partial:
       widgets: ${{ workflow.map_occupancy_widget_view.return }}
 
-  # Each view's occupancy CSV and map file, attached to the dashboard as downloads.
+  # Each view's occupancy CSV, attached to the dashboard as a download.
   - name: Occupancy CSV Files
     id: occupancy_csv_file_views
     task: create_files_single_view
@@ -562,24 +591,6 @@ workflow:
     partial:
       files: ${{ workflow.occupancy_csv_file_views.return }}
 
-  - name: Home Range Map Files
-    id: map_file_views
-    task: create_files_single_view
-    skipif:
-      conditions:
-        - never
-    map:
-      argnames:
-        - view
-        - files
-      argvalues: ${{ workflow.map_occupancy_text.return }}
-
-  - name: Merge Home Range Map Files
-    id: map_files
-    task: merge_file_views
-    partial:
-      files: ${{ workflow.map_file_views.return }}
-
   - name: Gather Dashboard
     id: dashboard
     task: gather_dashboard
@@ -592,4 +603,3 @@ workflow:
       time_range: ${{ workflow.time_range.return }}
       files:
         - ${{ workflow.occupancy_csv_files.return }}
-        - ${{ workflow.map_files.return }}

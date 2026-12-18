@@ -111,7 +111,7 @@ Files are written to the workflow's results folder (`ECOSCOPE_WORKFLOWS_RESULTS`
 | File | Description |
 |---|---|
 | `subject_occupancy_*.csv` | The occupancy table, one file per dashboard view |
-| `*_home_range_map.html` | The map, one file per dashboard view |
+| `geoarrow_*.parquet` | The home ranges the dashboard map draws |
 | other `*.html` | The table as the dashboard shows it |
 
 ---
