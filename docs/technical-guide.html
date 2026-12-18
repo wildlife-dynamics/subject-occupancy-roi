@@ -64,24 +64,24 @@
         <tr><td>18</td><td><strong>Compute Region Occupancy</strong></td><td><code>compute_region_occupancy</code></td><td><em>Per view.</em> Each subject's 99.9% home range against every region.</td></tr>
         <tr><td>19</td><td><strong>Filter Rows</strong></td><td><code>filter_df</code></td><td><em>Per view.</em> Drops regions the home range doesn't reach (<code>area_sqkm</code> = 0).</td></tr>
         <tr><td>20</td><td><strong>Label Home Range Columns</strong></td><td><code>map_columns</code></td><td><em>Per view.</em> Display names (Subject Name, Percentile) for the home range tooltip and legend.</td></tr>
-        <tr><td>21</td><td><strong>Create Geojson Layer</strong></td><td><code>create_geojson_layer</code></td><td><em>Per view.</em> Map layer for the home ranges, with the "Home Range" legend.</td></tr>
-        <tr><td>22</td><td><strong>Combine Map Layers</strong></td><td><code>combine_map_layers_pydeck</code></td><td><em>Per view.</em> The regions layer under the home range layer, keeping both legends.</td></tr>
-        <tr><td>23</td><td><strong>Map Columns</strong></td><td><code>map_columns</code></td><td><em>Per view.</em> Display names for the table's columns.</td></tr>
-        <tr><td>24</td><td><strong>Persist Occupancy CSV</strong></td><td><code>persist_df_wrapper</code></td><td><em>Per view.</em> Saves the table, with its display names, as <code>subject_occupancy_&lt;hash&gt;.csv</code>.</td></tr>
-        <tr><td>25</td><td><strong>Draw Table</strong></td><td><code>draw_table</code></td><td><em>Per view.</em> The occupancy table.</td></tr>
-        <tr><td>26</td><td><strong>Groupbykey</strong></td><td><code>groupbykey</code></td><td>Pairs each view's map state with its layers.</td></tr>
-        <tr><td>27</td><td><strong>Persist Text</strong></td><td><code>persist_text</code></td><td><em>Per view.</em> Saves the table HTML.</td></tr>
-        <tr><td>28</td><td><strong>Draw Map</strong></td><td><code>draw_map</code></td><td><em>Per view.</em> The Home Range Map.</td></tr>
-        <tr><td>29</td><td><strong>Create Table Widget Single View</strong></td><td><code>create_table_widget_single_view</code></td><td>The "Occupancy" dashboard widget.</td></tr>
-        <tr><td>30</td><td><strong>Persist Text</strong></td><td><code>persist_text</code></td><td><em>Per view.</em> Saves the map as <code>&lt;hash&gt;_home_range_map.html</code>.</td></tr>
-        <tr><td>31</td><td><strong>Merge Widget Views</strong></td><td><code>merge_widget_views</code></td><td>Combines the table views into one widget.</td></tr>
-        <tr><td>32</td><td><strong>Create Map Widget Single View</strong></td><td><code>create_map_widget_single_view</code></td><td>The "Home Range Map" dashboard widget.</td></tr>
-        <tr><td>33</td><td><strong>Merge Widget Views</strong></td><td><code>merge_widget_views</code></td><td>Combines the map views into one widget.</td></tr>
-        <tr><td>34</td><td><strong>Occupancy CSV Files</strong></td><td><code>create_files_single_view</code></td><td>Each view's CSV as a file of that view.</td></tr>
-        <tr><td>35</td><td><strong>Merge Occupancy CSV Files</strong></td><td><code>merge_file_views</code></td><td>Combines the CSV files of all views.</td></tr>
-        <tr><td>36</td><td><strong>Home Range Map Files</strong></td><td><code>create_files_single_view</code></td><td>Each view's map file as a file of that view.</td></tr>
-        <tr><td>37</td><td><strong>Merge Home Range Map Files</strong></td><td><code>merge_file_views</code></td><td>Combines the map files of all views.</td></tr>
-        <tr><td>38</td><td><strong>Gather Dashboard</strong></td><td><code>gather_dashboard</code></td><td>Assembles the dashboard, with each view's CSV and map file attached.</td></tr>
+        <tr><td>21</td><td><strong>Gate Home Ranges for Map</strong></td><td><code>maybe_skip_df</code></td><td><em>Per view.</em> Skips a view with no home ranges to draw.</td></tr>
+        <tr><td>22</td><td><strong>Persist Home Ranges to Parquet</strong></td><td><code>persist_geoarrow_for_pydeck</code></td><td><em>Per view.</em> Saves the home ranges as GeoArrow parquet for the map to load.</td></tr>
+        <tr><td>23</td><td><strong>Pair Home Ranges with Their Data URL</strong></td><td><code>groupbykey_passthrough_skip</code></td><td><em>Per view.</em> Pairs each view's home ranges with their parquet file.</td></tr>
+        <tr><td>24</td><td><strong>Create Home Range Layer</strong></td><td><code>create_geoarrow_polygon_layer</code></td><td><em>Per view.</em> Map layer for the home ranges, with the "Home Range" legend.</td></tr>
+        <tr><td>25</td><td><strong>Combine Map Layers</strong></td><td><code>combine_map_layers_pydeck</code></td><td><em>Per view.</em> The regions layer under the home range layer, keeping both legends.</td></tr>
+        <tr><td>26</td><td><strong>Map Columns</strong></td><td><code>map_columns</code></td><td><em>Per view.</em> Display names for the table's columns.</td></tr>
+        <tr><td>27</td><td><strong>Persist Occupancy CSV</strong></td><td><code>persist_df_wrapper</code></td><td><em>Per view.</em> Saves the table, with its display names, as <code>subject_occupancy_&lt;hash&gt;.csv</code>.</td></tr>
+        <tr><td>28</td><td><strong>Draw Table</strong></td><td><code>draw_table</code></td><td><em>Per view.</em> The occupancy table.</td></tr>
+        <tr><td>29</td><td><strong>Groupbykey</strong></td><td><code>groupbykey</code></td><td>Pairs each view's map state with its layers.</td></tr>
+        <tr><td>30</td><td><strong>Persist Text</strong></td><td><code>persist_text</code></td><td><em>Per view.</em> Saves the table HTML.</td></tr>
+        <tr><td>31</td><td><strong>Draw Map</strong></td><td><code>draw_map</code></td><td><em>Per view.</em> The Home Range Map, as a deck.gl spec for the native map widget.</td></tr>
+        <tr><td>32</td><td><strong>Create Table Widget Single View</strong></td><td><code>create_table_widget_single_view</code></td><td>The "Occupancy" dashboard widget.</td></tr>
+        <tr><td>33</td><td><strong>Merge Widget Views</strong></td><td><code>merge_widget_views</code></td><td>Combines the table views into one widget.</td></tr>
+        <tr><td>34</td><td><strong>Create Map Widget Single View</strong></td><td><code>create_map_v2_widget_single_view</code></td><td>The "Home Range Map" dashboard widget.</td></tr>
+        <tr><td>35</td><td><strong>Merge Widget Views</strong></td><td><code>merge_widget_views</code></td><td>Combines the map views into one widget.</td></tr>
+        <tr><td>36</td><td><strong>Occupancy CSV Files</strong></td><td><code>create_files_single_view</code></td><td>Each view's CSV as a file of that view.</td></tr>
+        <tr><td>37</td><td><strong>Merge Occupancy CSV Files</strong></td><td><code>merge_file_views</code></td><td>Combines the CSV files of all views.</td></tr>
+        <tr><td>38</td><td><strong>Gather Dashboard</strong></td><td><code>gather_dashboard</code></td><td>Assembles the dashboard, with each view's CSV attached.</td></tr>
       </tbody>
     </table>
 
@@ -99,7 +99,7 @@
       <thead><tr><th>Package</th><th>Version</th><th>Used for</th></tr></thead>
       <tbody>
         <tr><td><code>ecoscope-platform</code></td><td>==2.49.1</td><td>Observations, feature groups, relocations, trajectories, home ranges per subject, grouping, map layers, the map, tables, widgets and dashboard files</td></tr>
-        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>0.3.7.*</td><td><code>compute_region_occupancy</code>, <code>combine_map_layers_pydeck</code>, <code>view_state_from_gdf_pydeck</code></td></tr>
+        <tr><td><code>ecoscope-workflows-ext-custom</code></td><td>==0.3.8</td><td><code>compute_region_occupancy</code>, <code>combine_map_layers_pydeck</code>, <code>view_state_from_gdf_pydeck</code></td></tr>
       </tbody>
     </table>
     <p><code>ecoscope-workflows-ext-custom</code> comes from <code>https://repo.prefix.dev/ecoscope-workflows-custom/</code>, and <code>ecoscope-platform</code> from <code>https://repo.prefix.dev/ecoscope-workflows/</code>.</p>

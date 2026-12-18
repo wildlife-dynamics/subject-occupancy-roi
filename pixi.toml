@@ -5,7 +5,7 @@ platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
 
 [dependencies]
 # >=0.9 for the spec's `metadata:` block
-wt-compiler = ">=0.10.2, <0.11"
+wt-compiler = "==0.13.0"
 graphviz = "*"
 go-yq = "*"
 ruff = "<0.17"

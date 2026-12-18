@@ -8,6 +8,9 @@ from ecoscope.platform.tasks.config import (
 from ecoscope.platform.tasks.config import set_workflow_details as set_workflow_details
 from ecoscope.platform.tasks.filter import set_time_range as set_time_range
 from ecoscope.platform.tasks.groupby import groupbykey as groupbykey
+from ecoscope.platform.tasks.groupby import (
+    groupbykey_passthrough_skip as groupbykey_passthrough_skip,
+)
 from ecoscope.platform.tasks.groupby import set_groupers as set_groupers
 from ecoscope.platform.tasks.groupby import split_groups as split_groups
 from ecoscope.platform.tasks.io import (
@@ -30,7 +33,7 @@ from ecoscope.platform.tasks.results import (
 )
 from ecoscope.platform.tasks.results import create_geojson_layer as create_geojson_layer
 from ecoscope.platform.tasks.results import (
-    create_map_widget_single_view as create_map_widget_single_view,
+    create_map_v2_widget_single_view as create_map_v2_widget_single_view,
 )
 from ecoscope.platform.tasks.results import (
     create_table_widget_single_view as create_table_widget_single_view,
@@ -40,11 +43,19 @@ from ecoscope.platform.tasks.results import draw_table as draw_table
 from ecoscope.platform.tasks.results import gather_dashboard as gather_dashboard
 from ecoscope.platform.tasks.results import merge_file_views as merge_file_views
 from ecoscope.platform.tasks.results import merge_widget_views as merge_widget_views
+from ecoscope.platform.tasks.results import (
+    persist_geoarrow_for_pydeck as persist_geoarrow_for_pydeck,
+)
 from ecoscope.platform.tasks.results import set_base_maps as set_base_maps
+from ecoscope.platform.tasks.results._pydeck import (
+    create_geoarrow_polygon_layer as create_geoarrow_polygon_layer,
+)
+from ecoscope.platform.tasks.skip import all_geometry_are_none as all_geometry_are_none
 from ecoscope.platform.tasks.skip import (
     any_dependency_skipped as any_dependency_skipped,
 )
 from ecoscope.platform.tasks.skip import any_is_empty_df as any_is_empty_df
+from ecoscope.platform.tasks.skip import maybe_skip_df as maybe_skip_df
 from ecoscope.platform.tasks.skip import never as never
 from ecoscope.platform.tasks.transformation import apply_color_map as apply_color_map
 from ecoscope.platform.tasks.transformation import convert_crs as convert_crs
@@ -74,7 +85,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("workflow_details")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -82,6 +92,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("workflow_details") or {}))
         .call()
     )
@@ -91,7 +102,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("er_connection")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -99,6 +109,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("er_connection") or {}))
         .call()
     )
@@ -108,7 +119,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("time_range")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -116,6 +126,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(time_format="%d %b %Y %H:%M:%S", **(params.get("time_range") or {}))
         .call()
     )
@@ -125,7 +136,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("subjectgroup_observations")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -133,6 +143,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             time_range=time_range,
             client=er_connection,
@@ -151,7 +162,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("regions")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -159,16 +169,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(client=er_connection, **(params.get("regions") or {}))
         .call()
     )
+
+    del er_connection
 
     groupers = (
         task(set_groupers)
         .validate()
         .set_task_instance_id("groupers")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -176,6 +188,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("groupers") or {}))
         .call()
     )
@@ -185,7 +198,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("base_maps_pydeck")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -193,6 +205,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("base_maps_pydeck") or {}))
         .call()
     )
@@ -202,7 +215,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("relocations")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -210,6 +222,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             observations=subjectgroup_observations,
             filter_point_coords=[
@@ -233,12 +246,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del subjectgroup_observations
+
     to_trajectory = (
         task(relocations_to_trajectory)
         .validate()
         .set_task_instance_id("to_trajectory")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -246,6 +260,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             relocations=relocations,
             trajectory_segment_filter_overrides=None,
@@ -255,12 +270,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del relocations
+
     region_shapes = (
         task(map_columns)
         .validate()
         .set_task_instance_id("region_shapes")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -268,6 +284,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=regions,
             rename_columns={"name": "Region"},
@@ -285,7 +302,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("regions_layer")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -293,6 +309,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             geodataframe=region_shapes,
             data_url=None,
@@ -317,12 +334,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del region_shapes
+
     named_trajectories = (
         task(map_columns)
         .validate()
         .set_task_instance_id("named_trajectories")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -330,6 +348,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=to_trajectory,
             rename_columns={"extra__name": "subject_name"},
@@ -342,12 +361,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del to_trajectory
+
     groups = (
         task(split_groups)
         .validate()
         .set_task_instance_id("groups")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -355,18 +375,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             df=named_trajectories, groupers=groupers, **(params.get("groups") or {})
         )
         .call()
     )
 
+    del named_trajectories
+
     grouped_etd = (
         task(call_home_range_from_args)
         .validate()
         .set_task_instance_id("grouped_etd")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -374,6 +396,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             args={
                 "crs": "EPSG:3857",
@@ -393,12 +416,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["trajectory_gdf"], argvalues=groups)
     )
 
+    del groups
+
     etd_projected = (
         task(convert_crs)
         .validate()
         .set_task_instance_id("etd_projected")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -406,6 +430,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(crs="EPSG:4326", **(params.get("etd_projected") or {}))
         .mapvalues(argnames=["df"], argvalues=grouped_etd)
     )
@@ -415,7 +440,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("view_state_from_gdf")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -423,6 +447,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             max_zoom=13, pitch=0, bearing=0, **(params.get("view_state_from_gdf") or {})
         )
@@ -434,7 +459,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("percentile_color_map")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -442,6 +466,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             input_column_name="percentile",
             colormap="RdYlGn",
@@ -453,12 +478,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["df"], argvalues=etd_projected)
     )
 
+    del etd_projected
+
     region_occupancy = (
         task(compute_region_occupancy)
         .validate()
         .set_task_instance_id("region_occupancy")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -466,6 +492,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             regions_gdf=regions,
             subject_column="subject_name",
@@ -476,12 +503,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["etd_gdf"], argvalues=grouped_etd)
     )
 
+    del regions, grouped_etd
+
     exclude_null_values = (
         task(filter_df)
         .validate()
         .set_task_instance_id("exclude_null_values")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -489,6 +517,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             column_name="area_sqkm",
             op="gt",
@@ -500,12 +529,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["df"], argvalues=region_occupancy)
     )
 
+    del region_occupancy
+
     home_range_labelled = (
         task(map_columns)
         .validate()
         .set_task_instance_id("home_range_labelled")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -513,6 +543,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             rename_columns={"subject_name": "Subject Name", "percentile": "Percentile"},
             drop_columns=[],
@@ -524,19 +555,85 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["df"], argvalues=percentile_color_map)
     )
 
-    geojson_layer = (
-        task(create_geojson_layer)
+    del percentile_color_map
+
+    home_range_for_map = (
+        task(maybe_skip_df)
         .validate()
-        .set_task_instance_id("geojson_layer")
+        .set_task_instance_id("home_range_for_map")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
                 any_dependency_skipped,
+                all_geometry_are_none,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
+        .partial(skip=False, **(params.get("home_range_for_map") or {}))
+        .mapvalues(argnames=["df"], argvalues=home_range_labelled)
+    )
+
+    del home_range_labelled
+
+    home_range_parquet = (
+        task(persist_geoarrow_for_pydeck)
+        .validate()
+        .set_task_instance_id("home_range_parquet")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+                all_geometry_are_none,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filename=None,
+            **(params.get("home_range_parquet") or {}),
+        )
+        .mapvalues(argnames=["gdf"], argvalues=home_range_for_map)
+    )
+
+    home_range_and_url = (
+        task(groupbykey_passthrough_skip)
+        .validate()
+        .set_task_instance_id("home_range_and_url")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
+        .partial(
+            iterables=[home_range_for_map, home_range_parquet],
+            **(params.get("home_range_and_url") or {}),
+        )
+        .call()
+    )
+
+    del home_range_for_map, home_range_parquet
+
+    home_range_layer = (
+        task(create_geoarrow_polygon_layer)
+        .validate()
+        .set_task_instance_id("home_range_layer")
+        .handle_errors()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+                all_geometry_are_none,
+            ],
+            unpack_depth=1,
+        )
+        .with_tracing()
         .partial(
             tooltip_columns=["Subject Name", "Percentile"],
             layer_style={
@@ -548,21 +645,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "extruded": False,
                 "wireframe": False,
                 "get_fill_color": "percentile_colors",
-                "get_line_color": "[0, 0, 0]",
+                "get_line_color": [0, 0, 0],
                 "get_line_width": 0.35,
-                "get_elevation": None,
-                "get_point_radius": 1,
                 "line_width_units": "pixels",
                 "line_width_scale": 1,
                 "line_width_min_pixels": 0,
                 "line_width_max_pixels": None,
                 "line_miter_limit": 4,
                 "line_joint_rounded": False,
-                "elevation_scale": 1,
-                "point_radius_units": "pixels",
-                "point_radius_scale": 1,
-                "point_radius_min_pixels": 0,
-                "point_radius_max_pixels": None,
                 "billboard": False,
             },
             legend={
@@ -572,18 +662,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "sort": "ascending",
                 "label_suffix": None,
             },
-            data_url=None,
-            **(params.get("geojson_layer") or {}),
+            **(params.get("home_range_layer") or {}),
         )
-        .mapvalues(argnames=["geodataframe"], argvalues=home_range_labelled)
+        .mapvalues(argnames=["geodataframe", "data_url"], argvalues=home_range_and_url)
     )
+
+    del home_range_and_url
 
     deckgl_map_layers = (
         task(combine_map_layers_pydeck)
         .validate()
         .set_task_instance_id("deckgl_map_layers")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -591,16 +681,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(static_layers=regions_layer, **(params.get("deckgl_map_layers") or {}))
-        .mapvalues(argnames=["grouped_layers"], argvalues=geojson_layer)
+        .mapvalues(argnames=["grouped_layers"], argvalues=home_range_layer)
     )
+
+    del regions_layer, home_range_layer
 
     map_occupancy_columns = (
         task(map_columns)
         .validate()
         .set_task_instance_id("map_occupancy_columns")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -608,6 +700,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             rename_columns={
                 "subject_name": "Subject Name",
@@ -626,12 +719,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["df"], argvalues=exclude_null_values)
     )
 
+    del exclude_null_values
+
     region_occupancy_df = (
         task(persist_df_wrapper)
         .validate()
         .set_task_instance_id("region_occupancy_df")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -639,6 +733,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filetypes=["csv"],
@@ -655,7 +750,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .validate()
         .set_task_instance_id("region_occupancy_table")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -663,6 +757,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             columns=None,
             table_config=None,
@@ -671,12 +766,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["dataframe"], argvalues=map_occupancy_columns)
     )
 
+    del map_occupancy_columns
+
     groupbykey_step = (
         task(groupbykey)
         .validate()
         .set_task_instance_id("groupbykey_step")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -684,6 +780,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             iterables=[view_state_from_gdf, deckgl_map_layers],
             **(params.get("groupbykey_step") or {}),
@@ -691,12 +788,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del view_state_from_gdf, deckgl_map_layers
+
     persist_occupancy_table = (
         task(persist_text)
         .validate()
         .set_task_instance_id("persist_occupancy_table")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -704,6 +802,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             **(params.get("persist_occupancy_table") or {}),
@@ -711,12 +810,13 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["text"], argvalues=region_occupancy_table)
     )
 
+    del region_occupancy_table
+
     occupancy_map = (
         task(draw_map)
         .validate()
         .set_task_instance_id("occupancy_map")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -724,8 +824,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
-            output_type="html",
+            output_type="json",
             tile_layers=base_maps_pydeck,
             static=False,
             title=None,
@@ -736,49 +837,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["view_state", "geo_layers"], argvalues=groupbykey_step)
     )
 
+    del base_maps_pydeck, groupbykey_step
+
     occupancy_table_widget = (
         task(create_table_widget_single_view)
         .validate()
         .set_task_instance_id("occupancy_table_widget")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(title="Occupancy", **(params.get("occupancy_table_widget") or {}))
         .map(argnames=["view", "data"], argvalues=persist_occupancy_table)
     )
 
-    map_occupancy_text = (
-        task(persist_text)
-        .validate()
-        .set_task_instance_id("map_occupancy_text")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            filename_suffix="home_range_map",
-            **(params.get("map_occupancy_text") or {}),
-        )
-        .mapvalues(argnames=["text"], argvalues=occupancy_map)
-    )
+    del persist_occupancy_table
 
     occupancy_widget_views = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("occupancy_widget_views")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -786,6 +869,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=occupancy_table_widget,
             **(params.get("occupancy_widget_views") or {}),
@@ -793,30 +877,33 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del occupancy_table_widget
+
     map_occupancy_widget_view = (
-        task(create_map_widget_single_view)
+        task(create_map_v2_widget_single_view)
         .validate()
         .set_task_instance_id("map_occupancy_widget_view")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             title="Home Range Map", **(params.get("map_occupancy_widget_view") or {})
         )
-        .map(argnames=["view", "data"], argvalues=map_occupancy_text)
+        .map(argnames=["view", "data"], argvalues=occupancy_map)
     )
+
+    del occupancy_map
 
     map_occupancy_widget_views = (
         task(merge_widget_views)
         .validate()
         .set_task_instance_id("map_occupancy_widget_views")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -824,6 +911,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=map_occupancy_widget_view,
             **(params.get("map_occupancy_widget_views") or {}),
@@ -831,28 +919,31 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    del map_occupancy_widget_view
+
     occupancy_csv_file_views = (
         task(create_files_single_view)
         .validate()
         .set_task_instance_id("occupancy_csv_file_views")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 never,
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(**(params.get("occupancy_csv_file_views") or {}))
         .map(argnames=["view", "files"], argvalues=region_occupancy_df)
     )
+
+    del region_occupancy_df
 
     occupancy_csv_files = (
         task(merge_file_views)
         .validate()
         .set_task_instance_id("occupancy_csv_files")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -860,51 +951,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             files=occupancy_csv_file_views, **(params.get("occupancy_csv_files") or {})
         )
         .call()
     )
 
-    map_file_views = (
-        task(create_files_single_view)
-        .validate()
-        .set_task_instance_id("map_file_views")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                never,
-            ],
-            unpack_depth=1,
-        )
-        .partial(**(params.get("map_file_views") or {}))
-        .map(argnames=["view", "files"], argvalues=map_occupancy_text)
-    )
-
-    map_files = (
-        task(merge_file_views)
-        .validate()
-        .set_task_instance_id("map_files")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(files=map_file_views, **(params.get("map_files") or {}))
-        .call()
-    )
+    del occupancy_csv_file_views
 
     dashboard = (
         task(gather_dashboard)
         .validate()
         .set_task_instance_id("dashboard")
         .handle_errors()
-        .with_tracing()
         .skipif(
             conditions=[
                 any_is_empty_df,
@@ -912,15 +972,25 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
+        .with_tracing()
         .partial(
             widgets=[map_occupancy_widget_views, occupancy_widget_views],
             details=workflow_details,
             groupers=groupers,
             time_range=time_range,
-            files=[occupancy_csv_files, map_files],
+            files=[occupancy_csv_files],
             **(params.get("dashboard") or {}),
         )
         .call()
+    )
+
+    del (
+        workflow_details,
+        time_range,
+        groupers,
+        occupancy_widget_views,
+        map_occupancy_widget_views,
+        occupancy_csv_files,
     )
 
     return dashboard
