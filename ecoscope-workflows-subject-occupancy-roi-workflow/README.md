@@ -25,4 +25,3 @@ spec_sha256: 60052dc709d3ee4e1c8ca2a2e2b0a57a5bf4408d395079ca6c2412af9ee6a4f6
 # ecoscope-workflows-subject-occupancy-roi-workflow
 
 ![](graph.png)
-
