@@ -71,7 +71,7 @@
     <table>
       <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
-        <tr><td>Feature Group <em>(required)</em></td><td>The EarthRanger feature group whose polygons are the regions to measure occupancy in, picked from a drop-down of the data source's feature groups. Every feature in the group becomes a region, and the regions are outlined on the map. Only polygons are measured; lines and points are drawn but left out of the table.</td><td>—</td></tr>
+        <tr><td>Feature Group <em>(required)</em></td><td>The EarthRanger feature group whose polygons are the regions to measure time in, picked from a drop-down of the data source's feature groups. Every feature in the group becomes a region, and the regions are outlined on the map. Only polygons are measured; lines and points are drawn but left out of the table.</td><td>—</td></tr>
       </tbody>
     </table>
     <p class="note">To use a different set of regions, make a feature group for them in EarthRanger (or ask your EarthRanger administrator to). It then appears in the drop-down.</p>
@@ -95,20 +95,18 @@
     <p>Click <strong>Submit</strong>. When the run finishes, the dashboard shows:</p>
     <ul>
       <li><strong>Home Range Map</strong>: each subject's home range, coloured from the core (50%) to the outer edge (99.9%), over the outlines of the regions. Hover a home range to see whose it is and its percentile; hover a region to see its name.</li>
-      <li><strong>Occupancy</strong>: one row per subject and region its home range reaches.</li>
+      <li><strong>Occupancy</strong>: for each subject, one row per region, busiest first, then the time outside all the regions.</li>
     </ul>
     <table>
       <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
       <tbody>
         <tr><td>Subject Name</td><td>The subject</td></tr>
-        <tr><td>Region</td><td>The region's name, from the feature's name (or a numbered "Region n" if it has none)</td></tr>
+        <tr><td>Region</td><td>The region's name, from the feature's name (or a numbered "Region n" if it has none). Each subject's last row is "Outside the regions".</td></tr>
         <tr><td>Region Area (km²)</td><td>The whole region's area</td></tr>
-        <tr><td>Area Covered (km²)</td><td>The part of the region inside the subject's 99.9% home range</td></tr>
-        <tr><td>Occupancy (%)</td><td>Area Covered ÷ Region Area × 100: the share of the <strong>region</strong> the home range covers</td></tr>
-        <tr><td>Share of Home Range (%)</td><td>Area Covered ÷ home range area × 100: the share of the <strong>home range</strong> that lies inside the region. Over regions that overlap it can add up to more than 100.</td></tr>
+        <tr><td>Time in Region (%)</td><td>The share of the subject's time spent in the region, from its utilisation distribution (0 to 100). Over regions that don't overlap, a subject's rows add up to 100; where regions overlap, the time counts in each.</td></tr>
       </tbody>
     </table>
-    <p>Regions the home range doesn't reach, and lines and points such as roads, aren't listed. Each dashboard view also carries its table as a CSV (<code>subject_occupancy_….csv</code>, with the same column names as the table), which is also in the results folder (<code>ECOSCOPE_WORKFLOWS_RESULTS</code>).</p>
+    <p>Every region is listed, even at 0%. Lines and points such as roads aren't listed. A subject with fixes far from the regions (in another country, for example) gets a coarse grid, so its time near small regions is spread over large cells. Each dashboard view also carries its table as a CSV (<code>subject_occupancy_….csv</code>, with the same column names as the table), which is also in the results folder (<code>ECOSCOPE_WORKFLOWS_RESULTS</code>).</p>
   </main>
 
   <footer class="site-footer">
