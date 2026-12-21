@@ -2,9 +2,6 @@
 import os
 from typing import Any
 
-from ecoscope.platform.tasks.config import (
-    call_home_range_from_args as call_home_range_from_args,
-)
 from ecoscope.platform.tasks.config import set_workflow_details as set_workflow_details
 from ecoscope.platform.tasks.filter import set_time_range as set_time_range
 from ecoscope.platform.tasks.groupby import groupbykey as groupbykey
@@ -48,10 +45,12 @@ from ecoscope.platform.tasks.skip import any_is_empty_df as any_is_empty_df
 from ecoscope.platform.tasks.skip import never as never
 from ecoscope.platform.tasks.transformation import apply_color_map as apply_color_map
 from ecoscope.platform.tasks.transformation import convert_crs as convert_crs
-from ecoscope.platform.tasks.transformation import filter_df as filter_df
 from ecoscope.platform.tasks.transformation import map_columns as map_columns
 from ecoscope_workflows_ext_custom.tasks.analysis import (
-    compute_region_occupancy as compute_region_occupancy,
+    calculate_time_density_ranges as calculate_time_density_ranges,
+)
+from ecoscope_workflows_ext_custom.tasks.analysis import (
+    compute_region_time_share as compute_region_time_share,
 )
 from ecoscope_workflows_ext_custom.tasks.results import (
     combine_map_layers_pydeck as combine_map_layers_pydeck,
@@ -362,7 +361,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     grouped_etd = (
-        task(call_home_range_from_args)
+        task(calculate_time_density_ranges)
         .validate()
         .set_task_instance_id("grouped_etd")
         .handle_errors()
@@ -454,7 +453,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     region_occupancy = (
-        task(compute_region_occupancy)
+        task(compute_region_time_share)
         .validate()
         .set_task_instance_id("region_occupancy")
         .handle_errors()
@@ -468,36 +467,23 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             regions_gdf=regions,
-            subject_column="subject_name",
+            args={
+                "crs": "EPSG:3857",
+                "grid_cell_size_settings": {
+                    "auto_scale_or_custom_cell_size": {
+                        "auto_scale_or_custom": "Auto-scale"
+                    }
+                },
+                "speed_settings": {"max_speed_factor": 1.05},
+                "expansion_factor_settings": {"expansion_factor": 1.3},
+                "percentiles": [50, 60, 70, 80, 90, 95, 99.9],
+            },
             region_column="name",
-            percentile=99.9,
+            subject_column="subject_name",
+            include_outside=True,
             **(params.get("region_occupancy") or {}),
         )
-        .mapvalues(argnames=["etd_gdf"], argvalues=grouped_etd)
-    )
-
-    exclude_null_values = (
-        task(filter_df)
-        .validate()
-        .set_task_instance_id("exclude_null_values")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            column_name="area_sqkm",
-            op="gt",
-            value="0",
-            reset_index=True,
-            values=None,
-            **(params.get("exclude_null_values") or {}),
-        )
-        .mapvalues(argnames=["df"], argvalues=region_occupancy)
+        .mapvalues(argnames=["trajectory_gdf"], argvalues=groups)
     )
 
     home_range_labelled = (
@@ -613,9 +599,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "subject_name": "Subject Name",
                 "region": "Region",
                 "region_area_sqkm": "Region Area (km²)",
-                "area_sqkm": "Area Covered (km²)",
-                "occupancy_pct": "Occupancy (%)",
-                "range_pct": "Share of Home Range (%)",
+                "time_pct": "Time in Region (%)",
             },
             drop_columns=[],
             retain_columns=[],
@@ -623,7 +607,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             duplicate_strategy="suffix",
             **(params.get("map_occupancy_columns") or {}),
         )
-        .mapvalues(argnames=["df"], argvalues=exclude_null_values)
+        .mapvalues(argnames=["df"], argvalues=region_occupancy)
     )
 
     region_occupancy_df = (

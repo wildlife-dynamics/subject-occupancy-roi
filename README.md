@@ -2,34 +2,33 @@
 
 ![Home Range Map: made-up collars over the Mara census blocks of the MEP-DEV test instance](resources/thumbnail.png)
 
-Estimates each subject's home range from its EarthRanger GPS tracks, then measures how much of each region (for example a conservancy, park or census block) that home range covers. The results are shown as a map of the home ranges over the regions, plus a table of each subject's occupancy per region.
+Estimates each subject's utilisation distribution from its EarthRanger GPS tracks, then measures the share of its time spent in each region (for example a conservancy, park or census block). The results are shown as a map of the home ranges over the regions, plus a table of each subject's time per region.
 
 Documentation: [docs/index.html](docs/index.html) (User Guide, Technical Guide and Troubleshooting).
 
 ## What it produces
 
 - **Home Range Map**: each subject's elliptical time-density home range, coloured by percentile (50% to 99.9%), drawn over the outlines of the chosen regions. Hover a home range to see whose it is and its percentile; hover a region to see its name.
-- **Occupancy table**: for each subject and each region its home range reaches:
+- **Occupancy table**: for each subject, every region, busiest first, then the time outside all the regions:
 
   | Column | Meaning |
   |---|---|
   | Subject Name | The subject |
-  | Region | The region's name |
+  | Region | The region's name, or "Outside the regions" on each subject's last row |
   | Region Area (km²) | The whole region's area |
-  | Area Covered (km²) | The part of the region inside the subject's home range |
-  | Occupancy (%) | Area Covered ÷ Region Area × 100: the share of the **region** the home range covers |
-  | Share of Home Range (%) | Area Covered ÷ home range area × 100: the share of the **home range** that lies inside the region |
+  | Time in Region (%) | The share of the subject's time spent in the region, from 0 to 100 |
 
 - **Files** attached to each dashboard view: the occupancy table as a CSV, with the same column names as the table, and the map as a stand-alone HTML file.
 
-### How occupancy is measured
+### How time in a region is measured
 
-- The home range is the subject's **99.9th percentile** elliptical time-density area.
-- Areas are measured in metres in the local UTM zone of the home range, so they stay accurate at any latitude.
+- Each subject's **utilisation distribution** is its elliptical time-density (ETD) grid: every cell holds the share of the subject's time spent there, adding up to 100%. The home ranges on the map are drawn from the same grid.
+- The grid is cut by each region. A cell counts for the part of it that lies inside the region, so a cell half inside adds half its time.
 - Regions with the same name are merged into one region first.
 - Only regions with an area are measured. Lines and points, such as roads and outposts, are drawn on the map but left out of the table.
-- Regions the home range doesn't reach are left out of the table.
-- Regions may overlap, so one subject can cover parts of several regions at once, and its Share of Home Range values can add up to more than 100.
+- Every region is listed, including those the subject never used (0%).
+- Over regions that don't overlap, a subject's rows add up to 100%, the last row included. Regions may overlap (a census block inside a census area, for example), and then the subject's time counts in each, so its rows can add up to more than 100%.
+- The grid's cell size follows the extent of the subject's tracks. A subject that also has fixes far away (another country, for example) gets large cells, and its time near small regions is then spread coarsely across them.
 
 ## Requirements
 
@@ -132,4 +131,4 @@ pixi run --manifest-path ecoscope-workflows-subject-occupancy-roi-workflow/pixi.
 
 The offline cases replay two files from `dev/mock-io/`: five made-up collars (written by `dev/fixtures/build_mock_fixtures.py`) and the "Mara Census Blocks" feature group of the MEP-DEV test EarthRanger (recorded by `dev/fixtures/record_mep_dev_regions.py`, which needs that connection). The thumbnail is the map of the `mock` case.
 
-The workflow needs two packages: `ecoscope-platform`, which includes the per-subject home ranges (`call_home_range_from_args`), and `ecoscope-workflows-ext-custom` for the occupancy and map helper tasks (`compute_region_occupancy`, `combine_map_layers_pydeck`, `view_state_from_gdf_pydeck`); see the [Technical Guide](docs/technical-guide.html).
+The workflow needs two packages: `ecoscope-platform`, and `ecoscope-workflows-ext-custom` (0.4.0 or later) for the per-subject home ranges (`calculate_time_density_ranges`), the time in each region (`compute_region_time_share`) and the map helper tasks (`combine_map_layers_pydeck`, `view_state_from_gdf_pydeck`); see the [Technical Guide](docs/technical-guide.html).
