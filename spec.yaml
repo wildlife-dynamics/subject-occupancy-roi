@@ -2,10 +2,10 @@ id: subject_occupancy_roi
 metadata:
   name: Subject Occupancy in Regions
   description: >-
-    Estimates each subject's home range from its EarthRanger GPS tracks, then measures how much
-    of each region of interest (the polygons of an EarthRanger feature group, for example
-    conservancies, parks or census blocks) that home range covers, shown as a map of the home
-    ranges over the regions and a table of each subject's occupancy per region.
+    Estimates each subject's utilisation distribution and home range from its EarthRanger GPS
+    tracks, then measures the share of its time spent in each region of interest (the polygons
+    of an EarthRanger feature group, for example conservancies, parks or census blocks), shown
+    as a map of the home ranges over the regions and a table of each subject's time per region.
   maintainers:
     - name: Tevin Temu
       email: tevin@wildlifedynamics.com
@@ -21,8 +21,9 @@ metadata:
     - name: Occupancy
       type: table
       description: >-
-        For each subject and each region its home range reaches: region area, area covered
-        (km²), occupancy (%) and the share of the home range inside the region (%).
+        For each subject and each region: region area (km²) and the share of the subject's
+        time spent in the region (%), from its utilisation distribution, with the time outside
+        every region on a last row.
       indicators:
         - name: Region occupancy
     - name: Occupancy CSV
@@ -45,7 +46,7 @@ requirements:
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.3.7.*"
+    version: "0.4.0.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -241,11 +242,12 @@ workflow:
       df: ${{ workflow.named_trajectories.return }}
       groupers: ${{ workflow.groupers.return }}
 
-  # One elliptical time density (ETD) home range per subject in each view. The method and
-  # its settings are fixed here; speed_settings is what marks these args as ETD.
+  # One elliptical time density (ETD) home range per subject in each view. The settings are
+  # fixed here and repeated in Time in Each Region, so both use the same grid (it is built
+  # once per subject). Empty grid cells are left out of the percentiles.
   - name: Calculate Home Ranges
     id: grouped_etd
-    task: call_home_range_from_args
+    task: calculate_time_density_ranges
     partial:
       args:
         crs: EPSG:3857
@@ -308,35 +310,39 @@ workflow:
         - df
       argvalues: ${{ workflow.etd_projected.return }}
 
-  # Each subject's 99.9th percentile home range against every region. Areas are measured in
-  # the home ranges' local UTM zone, whatever CRS the inputs are in.
-  - name: Compute Region Occupancy
+  # The share of each subject's time in each region: its utilisation distribution (the same
+  # ETD grid as its home range) cut by the regions, each cell counted for the part of it inside
+  # the region. Every region is listed, even at 0 %, busiest first, then the time outside
+  # every region.
+  - name: Time in Each Region
     id: region_occupancy
-    task: compute_region_occupancy
+    task: compute_region_time_share
     partial:
       regions_gdf: ${{ workflow.regions.return }}
-      subject_column: subject_name
+      args:
+        crs: EPSG:3857
+        grid_cell_size_settings:
+          auto_scale_or_custom_cell_size:
+            auto_scale_or_custom: Auto-scale
+        speed_settings:
+          max_speed_factor: 1.05
+        expansion_factor_settings:
+          expansion_factor: 1.3
+        percentiles:
+          - 50
+          - 60
+          - 70
+          - 80
+          - 90
+          - 95
+          - 99.9
       region_column: name
-      percentile: 99.9
+      subject_column: subject_name
+      include_outside: true
     mapvalues:
       argnames:
-        - etd_gdf
-      argvalues: ${{ workflow.grouped_etd.return }}
-
-  # Leave out the regions a subject's home range doesn't reach.
-  - name: Filter Rows
-    id: exclude_null_values
-    task: filter_df
-    partial:
-      column_name: area_sqkm
-      op: gt
-      value: "0"
-      reset_index: true
-      values: null
-    mapvalues:
-      argnames:
-        - df
-      argvalues: ${{ workflow.region_occupancy.return }}
+        - trajectory_gdf
+      argvalues: ${{ workflow.groups.return }}
 
   # Display names for what the home range tooltip and legend show.
   - name: Label Home Range Columns
@@ -418,9 +424,7 @@ workflow:
         subject_name: Subject Name
         region: Region
         region_area_sqkm: Region Area (km²)
-        area_sqkm: Area Covered (km²)
-        occupancy_pct: Occupancy (%)
-        range_pct: Share of Home Range (%)
+        time_pct: Time in Region (%)
       drop_columns: []
       retain_columns: []
       raise_if_not_found: true
@@ -428,7 +432,7 @@ workflow:
     mapvalues:
       argnames:
         - df
-      argvalues: ${{ workflow.exclude_null_values.return }}
+      argvalues: ${{ workflow.region_occupancy.return }}
 
   # The table as the dashboard shows it, as a CSV named subject_occupancy_<hash>.csv.
   - name: Persist Occupancy CSV

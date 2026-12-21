@@ -21,7 +21,7 @@
 
   <main>
     <h1>Subject Occupancy in Regions</h1>
-    <p class="lede">Estimates each subject's home range from its EarthRanger GPS tracks, then measures how much of each region (a conservancy, park or census block, for example) that home range covers.</p>
+    <p class="lede">Estimates each subject's utilisation distribution from its EarthRanger GPS tracks, then measures the share of its time spent in each region (a conservancy, park or census block, for example).</p>
 
     <div class="card-grid">
       <a class="card" href="user-guide.html">
@@ -30,7 +30,7 @@
       </a>
       <a class="card" href="technical-guide.html">
         <h3>Technical Guide</h3>
-        <p>How home ranges and occupancy are calculated, each step of the workflow, and how to recompile and test it.</p>
+        <p>How home ranges and time in each region are calculated, each step of the workflow, and how to recompile and test it.</p>
       </a>
       <a class="card" href="troubleshooting.html">
         <h3>Troubleshooting</h3>
@@ -43,13 +43,13 @@
       <thead><tr><th>Output</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td><strong>Home Range Map</strong></td><td>Each subject's elliptical time-density home range, coloured by percentile (50% to 99.9%), over the outlines of the chosen regions.</td></tr>
-        <tr><td><strong>Occupancy table</strong></td><td>For each subject and each region its home range reaches: the region's area, the area of it the home range covers, that as a percentage of the region, and the share of the home range that lies inside the region.</td></tr>
+        <tr><td><strong>Occupancy table</strong></td><td>For each subject: every region with its area and the share of the subject's time spent in it (%), busiest first, then the time outside all the regions.</td></tr>
         <tr><td><strong>Files</strong></td><td>Attached to each dashboard view: the occupancy table as a CSV and the map as a stand-alone HTML file.</td></tr>
       </tbody>
     </table>
 
-    <h2>Occupancy in one line</h2>
-    <p><strong>Occupancy (%)</strong> = area of the region inside the subject's 99.9% home range ÷ the region's area × 100. A subject whose home range covers a quarter of a park has 25% occupancy of that park.</p>
+    <h2>Time in a region in one line</h2>
+    <p><strong>Time in Region (%)</strong> = the subject's utilisation distribution (its time-density grid, adding up to 100%) summed over the region, each cell counted for the part of it inside the region. A subject that spends a quarter of its time in a park has 25% in that park, whatever the size of the park.</p>
 
     <h2>Requirements</h2>
     <ul>
