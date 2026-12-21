@@ -49,12 +49,27 @@
 
     <div class="error-block">
       <p class="symptom">The occupancy table is empty</p>
-      <p>No subject's 99.9% home range reaches any region. Check that the regions are polygons near the tracks (lines and points are never measured), or choose a different feature group.</p>
+      <p>The feature group has no polygons (lines and points are never measured), or no subject had enough track segments to build a time-density grid. Check the feature group and the time range.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">Every region shows 0% and "Outside the regions" shows 100%</p>
+      <p>The subject spent no time near the regions in the time range. Check that the feature group is the right one for the subject group.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A home range spans countries, or its time is spread over large squares</p>
+      <p>The subject has fixes far from the rest, for example a phone or a collar that travelled to another country. The grid's cell size follows the extent of all the subject's tracks, so its cells become large (tens of kilometres) and the time near small regions is spread coarsely. Narrow the time range to the period in the study area, or leave such subjects out of the subject group.</p>
+    </div>
+
+    <div class="error-block">
+      <p class="symptom">A subject is missing from the table and the map</p>
+      <p>Its track gave nothing to measure: too few segments to build a time-density grid, or a handful of fixes so far apart that no cell of the grid held any time. The run's log has a warning that names the subject ("no grid with time in it"). Widen the time range, or check the subject's fixes in EarthRanger.</p>
     </div>
 
     <div class="error-block">
       <p class="symptom">A region is missing from the table</p>
-      <p>The home range doesn't reach it, or it's a line or point feature. Regions with the same name are merged into one row.</p>
+      <p>It's a line or point feature, which are never measured, or it shares its name with another region: regions with the same name are merged into one row. Every polygon region is listed, even at 0%.</p>
     </div>
 
     <div class="error-block">
