@@ -39,6 +39,9 @@ metadata:
   readme: README.md
   keywords: [occupancy, home-range, etd, regions, roi, feature-group, earthranger]
   thumbnail: resources/thumbnail.png
+  preview_images:
+    - resources/preview-overview.png
+    - resources/preview-map.png
 
 requirements:
   - name: ecoscope-platform
